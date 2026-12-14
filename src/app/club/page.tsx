@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "Club" };
 const PAST_TRIPS = [
   { year: 2026, name: "Ocean City, MD" },
   { year: 2025, name: "Myrtle Beach, SC" },
-  { year: 2024, name: "" },
-  { year: 2023, name: "" },
+  { year: 2024, name: "Ocean City, MD" },
+  { year: 2023, name: "Ocean City, MD" },
 ];
 
 export default function ClubPage() {
