@@ -1,26 +1,39 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Gentlemen Hackers: classic country club with a skull-and-tees attitude.
+   Navy + crimson from the OC MD crest, cream paper, ink black. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy: #1b2a5c;
+  --color-navy-deep: #111c40;
+  --color-crimson: #b3202a;
+  --color-cream: #faf7f0;
+  --color-parchment: #efe8d8;
+  --color-ink: #141414;
+  --color-sky: #6ec1ea;
+  --color-gold: #c9a14a;
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-bebas);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Thin ornamental rule, echoing the crest border. */
+.rule-double {
+  border-top: 3px double var(--color-navy);
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
 }

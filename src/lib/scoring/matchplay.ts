@@ -1,0 +1,119 @@
+import {
+  FORMAT_SCORING,
+  SEGMENT_HOLES,
+  type GolferId,
+  type HoleScore,
+  type MiniMatch,
+  type MiniMatchResult,
+  type Scorecard,
+  type Side,
+  type SideCards,
+} from "./types";
+
+export const emptyCard = (): Scorecard => Array.from({ length: 18 }, () => null);
+
+/**
+ * Where the raw entries live:
+ * - `golfer` cards: per-golfer gross scores (four-ball, singles).
+ * - `team` cards: one ball per side (scramble / alt shot), keyed by `sideKey(side)`.
+ */
+export interface ScoreBook {
+  golfer: Record<GolferId, Scorecard>;
+  team: Record<string, Scorecard>;
+}
+
+/** Stable key for a side's shared ball, e.g. "teamA:g1+g2". */
+export function sideKey(side: Side): string {
+  return `${side.teamId}:${[...side.golferIds].sort().join("+")}`;
+}
+
+function bestBall(scores: HoleScore[]): HoleScore {
+  const entered = scores.filter((s): s is number => s !== null);
+  // Best ball only counts once every partner has a number in (or picked up).
+  if (entered.length < scores.length) return null;
+  return Math.min(...entered);
+}
+
+export function resolveSideCard(match: MiniMatch, side: Side, book: ScoreBook): Scorecard {
+  const scoring = FORMAT_SCORING[match.format];
+  if (scoring === "team") return book.team[sideKey(side)] ?? emptyCard();
+  if (scoring === "individual") return book.golfer[side.golferIds[0]] ?? emptyCard();
+  const cards = side.golferIds.map((g) => book.golfer[g] ?? emptyCard());
+  return emptyCard().map((_, i) => bestBall(cards.map((c) => c[i])));
+}
+
+export function resolveSideCards(match: MiniMatch, book: ScoreBook): SideCards {
+  return { a: resolveSideCard(match, match.sideA, book), b: resolveSideCard(match, match.sideB, book) };
+}
+
+/**
+ * Score a 6-hole match play mini-match. All 6 holes are always played
+ * (holes won count toward the final tie-breaker), but we flag when it is decided.
+ */
+export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchResult {
+  const holes = SEGMENT_HOLES[match.segment];
+  let wonA = 0;
+  let wonB = 0;
+  let halved = 0;
+  let played = 0;
+  let decidedAt: number | null = null;
+
+  for (const hole of holes) {
+    const a = cards.a[hole - 1];
+    const b = cards.b[hole - 1];
+    // Holes must be played in order; stop counting at the first gap.
+    if (a === null || b === null) break;
+    played++;
+    if (a < b) wonA++;
+    else if (b < a) wonB++;
+    else halved++;
+    if (decidedAt === null && Math.abs(wonA - wonB) > holes.length - played) {
+      decidedAt = played;
+    }
+  }
+
+  const margin = wonA - wonB;
+  const remaining = holes.length - played;
+  const state = played === 0 ? "not_started" : remaining === 0 ? "final" : "in_progress";
+  const final = state === "final";
+  const pointsA = !final ? 0 : margin > 0 ? 1 : margin < 0 ? 0 : 0.5;
+  const pointsB = !final ? 0 : 1 - pointsA;
+
+  return {
+    matchId: match.id,
+    segment: match.segment,
+    state,
+    holesPlayed: played,
+    holesWonA: wonA,
+    holesWonB: wonB,
+    holesHalved: halved,
+    margin,
+    decided: decidedAt !== null,
+    pointsA,
+    pointsB,
+    status: describe(state, margin, played, remaining, decidedAt, holes.length),
+  };
+}
+
+function describe(
+  state: MiniMatchResult["state"],
+  margin: number,
+  played: number,
+  remaining: number,
+  decidedAt: number | null,
+  length: number,
+): string {
+  if (state === "not_started") return "Not started";
+  const lead = Math.abs(margin);
+  if (state === "final") {
+    if (margin === 0) return "Halved";
+    if (decidedAt !== null && decidedAt < length) {
+      return `Won ${lead} UP (clinched thru ${decidedAt})`;
+    }
+    return `Won ${lead} UP`;
+  }
+  if (margin === 0) return `All Square thru ${played}`;
+  if (lead > remaining) return `${lead} UP thru ${played} (clinched)`;
+  if (lead === remaining) return `${lead} UP thru ${played} (dormie)`;
+  return `${lead} UP thru ${played}`;
+}

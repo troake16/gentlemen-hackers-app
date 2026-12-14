@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { MapPin, Navigation } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { ACTIVE_TRIP } from "@/lib/trip";
+
+export const metadata: Metadata = { title: "Trip" };
+
+const maps = (q: string) => ({
+  apple: `https://maps.apple.com/?q=${encodeURIComponent(q)}`,
+  google: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
+});
+
+export default function TripPage() {
+  return (
+    <div>
+      <PageHeader title={`${ACTIVE_TRIP.year} Trip`} subtitle={ACTIVE_TRIP.name} />
+      <section className="space-y-3 px-4 py-5">
+        {ACTIVE_TRIP.rounds.map((r) => {
+          const m = maps(`${r.course}, MD`);
+          return (
+            <div key={r.day} className="rounded-xl border border-navy/10 bg-white p-4 shadow-sm">
+              <p className="text-xs font-semibold tracking-wider text-crimson uppercase">{r.day}</p>
+              <p className="font-display text-2xl text-navy">{r.course}</p>
+              <p className="text-sm text-ink/60">
+                {r.format} · {r.tees} tees
+              </p>
+              <div className="mt-3 flex gap-2 text-sm font-semibold">
+                <a href={m.apple} className="flex items-center gap-1 rounded-lg bg-navy px-3 py-2 text-cream">
+                  <MapPin className="size-4" /> Apple Maps
+                </a>
+                <a href={m.google} className="flex items-center gap-1 rounded-lg border border-navy px-3 py-2 text-navy">
+                  <Navigation className="size-4" /> Google Maps
+                </a>
+              </div>
+            </div>
+          );
+        })}
+        <p className="px-1 text-xs text-ink/50">Tee times, lodging and the Rule Book land here once the admin tools are built.</p>
+      </section>
+    </div>
+  );
+}
