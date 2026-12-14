@@ -66,7 +66,7 @@ export function LoginForm() {
       ) : (
         <form onSubmit={verify} className="space-y-3">
           <p className="text-center text-sm text-cream/80">
-            We sent a code to <strong>{email}</strong>.
+            Check <strong>{email}</strong>. Enter the code from the email, or tap its link on this device.
           </p>
           <input
             inputMode="numeric"
