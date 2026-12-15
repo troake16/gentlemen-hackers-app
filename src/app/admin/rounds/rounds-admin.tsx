@@ -7,6 +7,7 @@ import {
   golferName,
   ROUND_DAYS,
   type Course,
+  type CourseNine,
   type Golfer,
   type Group,
   type GroupPlayer,
@@ -18,6 +19,7 @@ import {
   type Trip,
 } from "@/lib/db";
 import { buildSaturdayMatches, buildSundayMatches, FORMAT_LABEL, type MiniMatch } from "@/lib/scoring";
+import { buildComboTee, comboTeeName, sharedTeeNames } from "@/lib/nines";
 import { getSupabase } from "@/lib/supabase/client";
 
 const toLocalInput = (iso: string | null) => {
@@ -47,23 +49,26 @@ export function RoundsAdmin() {
   const [golfers, setGolfers] = useState<Golfer[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [tees, setTees] = useState<Tee[]>([]);
+  const [nines, setNines] = useState<CourseNine[]>([]);
   const [data, setData] = useState<Data>({ rounds: [], groups: [], players: [], matches: [], teams: [], members: [] });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = getSupabase();
     (async () => {
-      const [{ data: t }, { data: g }, { data: c }, { data: te }] = await Promise.all([
+      const [{ data: t }, { data: g }, { data: c }, { data: te }, { data: n }] = await Promise.all([
         supabase.from("trips").select("*").order("year", { ascending: false }),
         supabase.from("golfers").select("*"),
         supabase.from("courses").select("*").order("name"),
         supabase.from("tees").select("*").order("name"),
+        supabase.from("course_nines").select("*").order("sort"),
       ]);
       const list = (t as Trip[]) ?? [];
       setTrips(list);
       setGolfers((g as Golfer[]) ?? []);
       setCourses((c as Course[]) ?? []);
       setTees((te as Tee[]) ?? []);
+      setNines((n as CourseNine[]) ?? []);
       setTripId((list.find((x) => x.is_active) ?? list[0])?.id ?? "");
     })();
   }, []);
@@ -95,6 +100,11 @@ export function RoundsAdmin() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when trip changes
     load();
   }, [load]);
+
+  const reloadTees = useCallback(async () => {
+    const { data: te } = await getSupabase().from("tees").select("*").order("name");
+    setTees((te as Tee[]) ?? []);
+  }, []);
 
   const trip = trips.find((t) => t.id === tripId);
   const missingDays = ROUND_DAYS.filter((d) => !data.rounds.some((r) => r.day_number === d.day));
@@ -142,7 +152,9 @@ export function RoundsAdmin() {
           golfers={golfers}
           courses={courses}
           tees={tees}
+          nines={nines}
           onChanged={load}
+          onTeesChanged={reloadTees}
           onError={setError}
         />
       ))}
@@ -156,7 +168,9 @@ function RoundCard({
   golfers,
   courses,
   tees,
+  nines,
   onChanged,
+  onTeesChanged,
   onError,
 }: {
   round: Round;
@@ -164,11 +178,14 @@ function RoundCard({
   golfers: Golfer[];
   courses: Course[];
   tees: Tee[];
+  nines: CourseNine[];
   onChanged: () => void;
+  onTeesChanged: () => Promise<void>;
   onError: (m: string | null) => void;
 }) {
   const day = ROUND_DAYS.find((d) => d.day === round.day_number)!;
   const courseTees = tees.filter((t) => t.course_id === round.course_id);
+  const courseNines = nines.filter((n) => n.course_id === round.course_id);
   const groups = data.groups.filter((g) => g.round_id === round.id);
 
   async function update(patch: Partial<Round>) {
@@ -238,6 +255,25 @@ function RoundCard({
           </select>
         </Field>
       </div>
+
+      {courseNines.length >= 2 && (
+        <NinesPicker
+          key={`${round.course_id}-${round.tee_id}`}
+          nines={courseNines}
+          current={courseTees.find((t) => t.id === round.tee_id)}
+          onUse={async (front, back, tee) => {
+            onError(null);
+            const { data: row, error } = await getSupabase()
+              .from("tees")
+              .upsert(buildComboTee(front, back, tee), { onConflict: "course_id,name" })
+              .select("id")
+              .single();
+            if (error || !row) return onError(error?.message ?? "Could not save tees");
+            await onTeesChanged();
+            await update({ tee_id: row.id });
+          }}
+        />
+      )}
 
       {groups.map((g) => (
         <GroupEditor
@@ -509,6 +545,83 @@ function GroupEditor({
           <Trash2 className="size-4" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Multi-nine courses: the admin picks which two nines (and in what order) and the tee set on the day. */
+function NinesPicker({
+  nines,
+  current,
+  onUse,
+}: {
+  nines: CourseNine[];
+  current: Tee | undefined;
+  onUse: (front: CourseNine, back: CourseNine, tee: string) => Promise<void>;
+}) {
+  const teeNames = sharedTeeNames(nines);
+  const initial = (() => {
+    for (const f of nines)
+      for (const b of nines)
+        for (const t of teeNames) if (f.id !== b.id && current?.name === comboTeeName(f, b, t)) return { f: f.id, b: b.id, t };
+    return { f: nines[0].id, b: nines[1].id, t: teeNames.includes("Back") ? "Back" : (teeNames[0] ?? "") };
+  })();
+  const [frontId, setFrontId] = useState(initial.f);
+  const [backId, setBackId] = useState(initial.b);
+  const [tee, setTee] = useState(initial.t);
+  const [saving, setSaving] = useState(false);
+  const front = nines.find((n) => n.id === frontId)!;
+  const back = nines.find((n) => n.id === backId)!;
+  const chosen = frontId !== backId && tee ? comboTeeName(front, back, tee) : null;
+  const yards = chosen ? buildComboTee(front, back, tee).yardage?.reduce((s, y) => s + y, 0) : null;
+
+  return (
+    <div className="space-y-2 rounded-lg bg-parchment/60 p-3">
+      <p className="text-xs font-semibold text-navy">Which nines today?</p>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Front 9">
+          <select className={`${inputCls} text-sm`} value={frontId} onChange={(e) => setFrontId(e.target.value)}>
+            {nines.map((n) => (
+              <option key={n.id} value={n.id}>
+                {n.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Back 9">
+          <select className={`${inputCls} text-sm`} value={backId} onChange={(e) => setBackId(e.target.value)}>
+            {nines.map((n) => (
+              <option key={n.id} value={n.id} disabled={n.id === frontId}>
+                {n.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Tees">
+          <select className={`${inputCls} text-sm`} value={tee} onChange={(e) => setTee(e.target.value)}>
+            {teeNames.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {chosen && current?.name === chosen ? (
+        <p className="text-xs text-ink/60">Playing {chosen}{yards ? ` (${yards.toLocaleString()} yds)` : ""}.</p>
+      ) : (
+        <Button
+          className="w-full"
+          disabled={!chosen || saving}
+          onClick={async () => {
+            setSaving(true);
+            await onUse(front, back, tee);
+            setSaving(false);
+          }}
+        >
+          {chosen ? `Use ${chosen}${yards ? ` (${yards.toLocaleString()} yds)` : ""}` : "Pick two different nines"}
+        </Button>
+      )}
     </div>
   );
 }
