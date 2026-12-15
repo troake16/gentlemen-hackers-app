@@ -8,8 +8,6 @@ import { tripLogo } from "@/components/trip-archive";
 import { golferName, type Golfer, type Team } from "@/lib/db";
 import { useClubData, type HistoricResult } from "@/lib/history";
 
-const OUTCOME_CLS = { W: "bg-green-700 text-white", L: "bg-crimson text-white", H: "bg-ink/15 text-ink" } as const;
-
 /** Results page for a past trip, built from imported history (historic_results). */
 export function TripResults() {
   const { year } = useParams<{ year: string }>();
@@ -223,32 +221,45 @@ function MatchSection({
           const side = (lead: string | null, partner: unknown) => [lead, partner as string | undefined].filter(Boolean).map((id) => name(id as string)).join(" & ");
           const a = side(first.golfer_id, first.details.partner_id);
           const b = side(first.opponent_id, first.details.opponent_partner_id);
+          const teamA = teamByName.get(first.team_name ?? "");
+          const teamB = teamByName.get(String(first.details.opponent_team ?? ""));
           const pts = segments.reduce((s, r) => s + (r.outcome === "W" ? 1 : r.outcome === "H" ? 0.5 : 0), 0);
           return (
             <div key={key} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm">
               <div className="flex items-center gap-2 text-sm">
-                <TeamDot team={teamByName.get(first.team_name ?? "")} />
+                <TeamDot team={teamA} />
                 <span className="flex-1 font-semibold">{a}</span>
                 <span className="font-display text-lg text-navy">{pts}</span>
               </div>
               <div className="flex items-center gap-2 text-sm">
-                <TeamDot team={teamByName.get(String(first.details.opponent_team ?? ""))} />
+                <TeamDot team={teamB} />
                 <span className="flex-1 font-semibold">{b}</span>
                 <span className="font-display text-lg text-navy">{segments.length - pts}</span>
               </div>
               <div className="mt-2 flex gap-1.5">
-                {segments.map((s) => (
-                  <span key={s.id} className={`flex-1 rounded px-1.5 py-1 text-center text-[11px] ${OUTCOME_CLS[(s.outcome ?? "H") as keyof typeof OUTCOME_CLS]}`}>
-                    {segmentLabel(s)} {s.outcome === "W" ? "won" : s.outcome === "L" ? "lost" : "halved"}
-                    {s.details.holes_won != null && ` ${s.details.holes_won}-${s.details.holes_lost}`}
-                  </span>
-                ))}
+                {segments.map((s) => {
+                  const winner = s.outcome === "W" ? teamA : s.outcome === "L" ? teamB : undefined;
+                  const hw = s.details.holes_won;
+                  const hl = s.details.holes_lost;
+                  const score = hw == null ? "" : s.outcome === "L" ? ` ${hl}-${hw}` : ` ${hw}-${hl}`;
+                  return (
+                    <span
+                      key={s.id}
+                      className={`flex-1 rounded px-1.5 py-1 text-center text-[11px] font-semibold ${winner ? "text-white" : "bg-ink/15 text-ink"}`}
+                      style={winner ? { background: winner.color } : undefined}
+                      title={winner ? `${winner.name} won` : "Halved"}
+                    >
+                      {segmentLabel(s)}
+                      {winner ? score : " halved"}
+                    </span>
+                  );
+                })}
               </div>
             </div>
           );
         })}
       </div>
-      <p className="mt-1 text-xs text-ink/50">Results shown for the first-named side. Each 6-hole match is worth 1 point.</p>
+      <p className="mt-1 text-xs text-ink/50">Each 6-hole match is worth 1 point and is shaded in the winning team&apos;s color.</p>
     </section>
   );
 }
