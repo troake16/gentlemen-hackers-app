@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, CloudOff, Loader2, Lock, Minus, Plus } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
 import { golferName, ROUND_DAYS, type Group, type Round } from "@/lib/db";
+import { postScoreUpdates } from "@/lib/auto-posts";
 import { parFor, scoreBook, toMiniMatch, useTournament, type Tournament } from "@/lib/live";
 import { flushQueue, pendingCount, saveScores, type ScoreWrite } from "@/lib/score-queue";
 import { FORMAT_LABEL, FORMAT_SCORING, resolveSideCards, SATURDAY_FORMATS, scoreMiniMatch, sideKey, type Segment } from "@/lib/scoring";
@@ -147,6 +148,7 @@ function GroupScorer({
   onBack: () => void;
   onLocalSave: (rows: ScoreWrite[]) => void;
 }) {
+  const me = useMe();
   const rows = t.scores.filter((s) => s.group_id === group.id);
   const book = scoreBook(rows);
   const par = parFor(t, round, group);
@@ -189,6 +191,10 @@ function GroupScorer({
     try {
       const result = await saveScores(writes);
       onLocalSave(writes);
+      if (result === "saved" && me?.golfer) {
+        // Fire-and-forget: announce finished matches on the Clubhouse wall.
+        postScoreUpdates(mergeScores(t, writes), round, group.id, hole, me.golfer.id).catch(() => {});
+      }
       if (result === "queued") {
         setQueued(pendingCount());
         setNote("No signal. Saved on your phone and will send automatically.");
