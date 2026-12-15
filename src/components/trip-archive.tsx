@@ -6,7 +6,7 @@ import { Trophy } from "lucide-react";
 import { useClubData } from "@/lib/history";
 
 /** Years that have a trip logo in /public/brand/trips. Others show the club crest. */
-export const TRIP_LOGOS = new Set([2023, 2024, 2025, 2026]);
+export const TRIP_LOGOS = new Set([2016, 2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025, 2026]);
 export const tripLogo = (year: number) => (TRIP_LOGOS.has(year) ? `/brand/trips/${year}.png` : "/brand/crest.png");
 
 /** Past trips, newest first, each linking to its results page. */
@@ -22,7 +22,7 @@ export function TripArchive() {
       <div className="mt-3 grid grid-cols-2 gap-3">
         {past.map((t) => (
           <Link key={t.id} href={`/club/${t.year}`} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
-            <Image src={tripLogo(t.year)} alt={`${t.year} trip logo`} width={320} height={320} className="aspect-square w-full bg-parchment object-cover" />
+            <Image src={tripLogo(t.year)} alt={`${t.year} trip logo`} width={320} height={320} className="aspect-square w-full bg-parchment object-contain p-2" />
             <div className="px-3 py-2">
               <p className="font-display text-xl text-navy">{t.year}</p>
               <p className="truncate text-xs text-ink/60">{t.name}</p>
