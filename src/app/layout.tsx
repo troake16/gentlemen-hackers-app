@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
+import { ViewAsBanner } from "@/components/view-as";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense>
             <BottomNav />
           </Suspense>
+          <ViewAsBanner />
         </div>
       </body>
     </html>

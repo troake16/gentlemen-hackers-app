@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabase } from "@/lib/supabase/client";
+import { isPreviewing, PREVIEW_BLOCKED } from "@/lib/view-as";
 
 export interface ScoreWrite {
   round_id: string;
@@ -37,6 +38,7 @@ async function send(rows: ScoreWrite[]) {
  * or throws for a real error (e.g. round locked).
  */
 export async function saveScores(rows: ScoreWrite[]): Promise<"saved" | "queued"> {
+  if (isPreviewing()) throw new Error(PREVIEW_BLOCKED);
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     queue(rows);
     return "queued";
