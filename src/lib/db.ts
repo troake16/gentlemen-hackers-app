@@ -14,6 +14,20 @@ export interface Golfer {
   avatar_path: string | null;
   first_year: number | null;
   active: boolean;
+  links: ProfileLink[];
+}
+
+export interface ProfileLink {
+  label: string;
+  url: string;
+}
+
+export interface Award {
+  id: string;
+  golfer_id: string;
+  year: number;
+  kind: "champion" | "mvp" | "co_mvp" | "other";
+  note: string | null;
 }
 
 export interface Trip {

@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Plus, Search, UserRound } from "lucide-react";
+import { CheckCircle2, Plus, Search, Trash2, Trophy, UserRound } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type Golfer, type Role } from "@/lib/db";
+import { golferName, type Award, type Golfer, type Role } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 
 const EMPTY: Omit<Golfer, "id" | "user_id"> = {
@@ -17,6 +17,7 @@ const EMPTY: Omit<Golfer, "id" | "user_id"> = {
   avatar_path: null,
   first_year: null,
   active: true,
+  links: [],
 };
 
 export function GolfersAdmin() {
@@ -163,6 +164,7 @@ function GolferForm({ golfer, onDone }: { golfer: Partial<Golfer>; onDone: () =>
         <input type="checkbox" checked={form.active ?? true} onChange={(e) => set("active", e.target.checked)} className="size-4" />
         Active club member
       </label>
+      {form.id && <AwardsEditor golferId={form.id} />}
       <ErrorText error={error} />
       <div className="flex gap-2">
         <Button onClick={save} busy={busy} className="flex-1">
@@ -173,5 +175,71 @@ function GolferForm({ golfer, onDone }: { golfer: Partial<Golfer>; onDone: () =>
         </Button>
       </div>
     </div>
+  );
+}
+
+const AWARD_LABEL: Record<Award["kind"], string> = { champion: "Champion", mvp: "MVP", co_mvp: "Co-MVP", other: "Other" };
+
+/** Trophy case entries for years without full trip data. Titles from trips in the app are added automatically. */
+function AwardsEditor({ golferId }: { golferId: string }) {
+  const [awards, setAwards] = useState<Award[]>([]);
+  const [year, setYear] = useState(new Date().getFullYear() - 1);
+  const [kind, setKind] = useState<Award["kind"]>("champion");
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async () => {
+    const { data } = await getSupabase().from("awards").select("*").eq("golfer_id", golferId).order("year");
+    setAwards((data as Award[]) ?? []);
+  }, [golferId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    load();
+  }, [load]);
+
+  async function add() {
+    await getSupabase().from("awards").insert({ golfer_id: golferId, year, kind, note: note.trim() || null });
+    setNote("");
+    load();
+  }
+
+  return (
+    <fieldset className="space-y-2 rounded-xl border border-navy/10 p-3">
+      <legend className="px-1 text-xs font-semibold tracking-wider text-navy/70 uppercase">Trophy case</legend>
+      <p className="text-xs text-ink/50">For past years. Titles from trips set up in the app are added automatically.</p>
+      {awards.map((a) => (
+        <div key={a.id} className="flex items-center gap-2 text-sm">
+          <Trophy className="size-4 text-gold" />
+          <span className="flex-1">
+            {a.year} {AWARD_LABEL[a.kind]}
+            {a.note ? ` · ${a.note}` : ""}
+          </span>
+          <button
+            aria-label="Remove"
+            className="text-crimson"
+            onClick={async () => {
+              await getSupabase().from("awards").delete().eq("id", a.id);
+              load();
+            }}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      ))}
+      <div className="flex gap-2">
+        <input type="number" className={`${inputCls} w-24 text-sm`} value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year" />
+        <select className={`${inputCls} text-sm`} value={kind} onChange={(e) => setKind(e.target.value as Award["kind"])} aria-label="Award">
+          {Object.entries(AWARD_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+      </div>
+      {kind === "other" && <input className={`${inputCls} text-sm`} placeholder="What for?" value={note} onChange={(e) => setNote(e.target.value)} />}
+      <Button variant="ghost" onClick={add} className="w-full">
+        <Plus className="size-4" /> Add to trophy case
+      </Button>
+    </fieldset>
   );
 }

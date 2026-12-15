@@ -39,6 +39,11 @@ export function AccountCard() {
             <Settings className="size-4" /> Admin tools
           </Link>
         )}
+        {me.golfer && (
+          <Link href="/me" className="rounded-lg border border-navy/30 px-3 py-1.5 text-sm font-semibold text-navy">
+            My profile
+          </Link>
+        )}
         <button onClick={signOut} className="flex items-center gap-1 text-sm font-semibold text-crimson">
           <LogOut className="size-4" /> Sign out
         </button>

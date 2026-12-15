@@ -1,0 +1,143 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ChevronLeft, ExternalLink, Loader2, Star, Trophy } from "lucide-react";
+import { Avatar } from "@/components/avatar";
+import { golferName } from "@/lib/db";
+import { golferHistory, recPoints, recText, useClubData } from "@/lib/history";
+import { useMe } from "@/lib/use-me";
+
+export function GolferProfile() {
+  const { id } = useParams<{ id: string }>();
+  const d = useClubData();
+  const me = useMe();
+
+  if (!d) {
+    return (
+      <p className="flex justify-center py-16 text-ink/50">
+        <Loader2 className="size-6 animate-spin" />
+      </p>
+    );
+  }
+  const g = d.golfers.find((x) => x.id === id);
+  if (!g) return <p className="px-5 py-16 text-center text-ink/60">Golfer not found.</p>;
+
+  const h = golferHistory(d, g.id);
+  const current = h.years.find((y) => d.trips.find((t) => t.year === y.year)?.is_active)?.team;
+  const titles = h.trophies.filter((t) => t.kind === "champion");
+  const mvps = h.trophies.filter((t) => t.kind === "mvp" || t.kind === "co_mvp");
+  const rivals = [...h.h2h.entries()]
+    .map(([opp, r]) => ({ opp: d.golfers.find((x) => x.id === opp), r }))
+    .filter((x) => x.opp)
+    .sort((a, b) => b.r.w + b.r.l + b.r.h - (a.r.w + a.r.l + a.r.h));
+  const links = Array.isArray(g.links) ? g.links : [];
+
+  return (
+    <div>
+      <header className="pt-safe bg-navy text-cream">
+        <div className="px-4 pt-4">
+          <Link href="/club" className="flex items-center gap-1 text-sm text-cream/70">
+            <ChevronLeft className="size-4" /> The Club
+          </Link>
+        </div>
+        <div className="flex items-center gap-4 px-5 pt-3 pb-5">
+          <Avatar golfer={g} size={96} ring={current?.color ?? "#faf7f0"} />
+          <div className="min-w-0">
+            {current && <p className="text-xs font-semibold tracking-wider uppercase" style={{ color: "#f3c8cb" }}>{current.name}</p>}
+            <h1 className="font-display text-4xl leading-none">{golferName(g)}</h1>
+            {g.nickname && <p className="text-sm text-cream/70">&ldquo;{g.nickname}&rdquo;</p>}
+            {g.first_year && <p className="text-sm text-cream/70">Hacker since {g.first_year}</p>}
+          </div>
+        </div>
+        <div className="h-1 bg-crimson" />
+      </header>
+
+      <div className="space-y-5 px-4 py-5">
+        {h.trophies.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {h.trophies.map((t, i) => (
+              <span key={i} className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold ${t.kind === "champion" ? "bg-gold/25 text-navy" : "bg-navy text-cream"}`}>
+                {t.kind === "champion" ? <Trophy className="size-4 text-gold" /> : <Star className="size-4 text-gold" />}
+                {t.year}
+                {t.kind === "mvp" ? " MVP" : t.kind === "co_mvp" ? " Co-MVP" : t.kind === "other" && t.note ? ` ${t.note}` : ""}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <Stat label="Titles" value={String(titles.length)} />
+          <Stat label="MVPs" value={String(mvps.length)} />
+          <Stat label="Match record" value={recText(h.career)} />
+        </div>
+
+        {g.tagline && <blockquote className="rounded-xl bg-parchment p-4 text-lg italic">&ldquo;{g.tagline}&rdquo;</blockquote>}
+        {g.bio && <p className="leading-relaxed text-ink/80">{g.bio}</p>}
+
+        {links.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {links.map((l) => (
+              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-lg border border-navy/30 px-3 py-1.5 text-sm font-semibold text-navy">
+                {l.label} <ExternalLink className="size-3.5" />
+              </a>
+            ))}
+          </div>
+        )}
+
+        {me?.golfer?.id === g.id && (
+          <Link href="/me" className="block rounded-lg bg-navy py-2 text-center text-sm font-semibold text-cream">
+            Edit my photo, tagline and links
+          </Link>
+        )}
+
+        {h.years.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">Trip History</h2>
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {h.years.map((y) => (
+                <li key={y.year} className="flex items-center gap-3 px-4 py-2">
+                  <span className="font-display text-xl text-navy">{y.year}</span>
+                  <span className="size-2.5 rounded-full" style={{ background: y.team?.color }} />
+                  <span className="flex-1">{y.team?.name}</span>
+                  {h.trophies.some((t) => t.year === y.year && t.kind === "champion") && <Trophy className="size-4 text-gold" />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section>
+          <h2 className="font-display text-2xl text-navy">Head-to-Head</h2>
+          <p className="text-xs text-ink/50">Sunday singles, all-time</p>
+          {rivals.length === 0 ? (
+            <p className="mt-2 text-sm text-ink/50">No singles matches on record yet.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {rivals.map(({ opp, r }) => (
+                <li key={opp!.id}>
+                  <Link href={`/golfer/${opp!.id}`} className="flex items-center gap-3 px-4 py-2">
+                    <Avatar golfer={opp!} size={32} />
+                    <span className="flex-1">{golferName(opp!)}</span>
+                    <span className={`font-semibold ${recPoints(r) > (r.w + r.l + r.h) / 2 ? "text-green-700" : recPoints(r) < (r.w + r.l + r.h) / 2 ? "text-crimson" : "text-ink/60"}`}>
+                      {recText(r)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-navy/10 bg-white py-3 shadow-sm">
+      <p className="font-display text-3xl leading-none text-navy">{value}</p>
+      <p className="text-[10px] tracking-wider text-ink/50 uppercase">{label}</p>
+    </div>
+  );
+}

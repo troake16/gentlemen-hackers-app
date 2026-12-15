@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { AccountCard } from "@/components/account-card";
+import { ClubRoster } from "@/components/club-roster";
 import { PageHeader } from "@/components/page-header";
 
 export const metadata: Metadata = { title: "Club" };
@@ -19,6 +20,7 @@ export default function ClubPage() {
       <section className="px-4 pt-5">
         <AccountCard />
       </section>
+      <ClubRoster />
       <section className="px-4 py-5">
         <h2 className="font-display text-2xl tracking-wide text-navy">Trip Archive</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">

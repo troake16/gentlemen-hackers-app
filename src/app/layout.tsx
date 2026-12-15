@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full font-sans">
         <div className="mx-auto flex min-h-dvh max-w-md flex-col">
           <main className="flex-1 pb-24">{children}</main>
-          <BottomNav />
+          <Suspense>
+            <BottomNav />
+          </Suspense>
         </div>
       </body>
     </html>
