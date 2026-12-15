@@ -118,3 +118,14 @@ export const ROUND_DAYS: { day: number; label: string; format: RoundFormat; blur
   { day: 2, label: "Saturday", format: "pairs_rotation", blurb: "2v2 Rotating Formats" },
   { day: 3, label: "Sunday", format: "singles_rotation", blurb: "1v1 Rotating Singles" },
 ];
+
+export interface HoleScoreRow {
+  id: string;
+  round_id: string;
+  group_id: string;
+  hole: number;
+  golfer_id: string | null;
+  side_key: string | null;
+  strokes: number;
+  updated_at: string;
+}

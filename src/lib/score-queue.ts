@@ -1,0 +1,71 @@
+"use client";
+
+import { getSupabase } from "@/lib/supabase/client";
+
+export interface ScoreWrite {
+  round_id: string;
+  group_id: string;
+  hole: number;
+  golfer_id: string | null;
+  side_key: string | null;
+  strokes: number;
+}
+
+const KEY = "ghgc-pending-scores";
+
+function pending(): ScoreWrite[] {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function store(rows: ScoreWrite[]) {
+  localStorage.setItem(KEY, JSON.stringify(rows));
+}
+
+const subject = (r: ScoreWrite) => `${r.group_id}|${r.hole}|${r.golfer_id ?? r.side_key}`;
+
+async function send(rows: ScoreWrite[]) {
+  return getSupabase().from("hole_scores").upsert(rows, { onConflict: "group_id,hole,subject" });
+}
+
+/**
+ * Save scores. If there's no signal, they're kept on the phone and sent
+ * automatically when the connection comes back. Returns "saved" or "queued",
+ * or throws for a real error (e.g. round locked).
+ */
+export async function saveScores(rows: ScoreWrite[]): Promise<"saved" | "queued"> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    queue(rows);
+    return "queued";
+  }
+  const { error } = await send(rows);
+  if (!error) return "saved";
+  if (/fetch|network|Failed/i.test(error.message)) {
+    queue(rows);
+    return "queued";
+  }
+  throw new Error(error.message.includes("row-level security") ? "This round is locked or you're not in this group." : error.message);
+}
+
+function queue(rows: ScoreWrite[]) {
+  const merged = new Map(pending().map((r) => [subject(r), r]));
+  rows.forEach((r) => merged.set(subject(r), r));
+  store([...merged.values()]);
+}
+
+export function pendingCount() {
+  return typeof localStorage === "undefined" ? 0 : pending().length;
+}
+
+/** Try to send anything saved while offline. */
+export async function flushQueue(): Promise<number> {
+  const rows = pending();
+  if (!rows.length) return 0;
+  const { error } = await send(rows);
+  if (error) return rows.length;
+  store([]);
+  return 0;
+}

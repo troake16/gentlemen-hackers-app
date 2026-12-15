@@ -45,6 +45,12 @@ export default function Home() {
         >
           Live leaderboard <ChevronRight className="size-5" />
         </Link>
+        <Link
+          href="/score"
+          className="flex items-center justify-between rounded-xl bg-crimson px-4 py-3 font-semibold text-cream"
+        >
+          Enter scores <ChevronRight className="size-5" />
+        </Link>
       </section>
     </div>
   );

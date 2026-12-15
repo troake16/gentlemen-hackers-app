@@ -3,12 +3,26 @@ import { HoleStrip } from "@/components/hole-strip";
 import { PageHeader } from "@/components/page-header";
 import { computeStandings, FORMAT_LABEL } from "@/lib/scoring";
 import { DEMO_TEAMS, demoBoard } from "@/lib/demo";
+import { SUPABASE_ENABLED } from "@/lib/supabase/env";
+import { LiveLeaderboard } from "./live-leaderboard";
 
 export const metadata: Metadata = { title: "Leaderboard" };
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export default function LeaderboardPage() {
+  if (SUPABASE_ENABLED) {
+    return (
+      <div>
+        <PageHeader title="Leaderboard" subtitle="Live team standings and matches" />
+        <LiveLeaderboard />
+      </div>
+    );
+  }
+  return <DemoLeaderboard />;
+}
+
+function DemoLeaderboard() {
   const { friday, matches } = demoBoard();
   const standings = computeStandings(DEMO_TEAMS.map((t) => t.id), friday, matches);
   const team = (id: string) => DEMO_TEAMS.find((t) => t.id === id)!;
