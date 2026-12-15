@@ -23,8 +23,8 @@ export const SEGMENT_HOLES: Record<Segment, readonly number[]> = {
 
 /**
  * How a side's score on a hole is produced.
- * - `team`: one ball for the side (scramble, alternate shot).
- * - `best_ball`: lowest gross among the side's players (four-ball).
+ * - `team`: one score for the side (scramble, alternate shot, four-ball: the pair enters its better ball).
+ * - `best_ball`: lowest gross among the side's players (not used by default; kept for flexibility).
  * - `individual`: a single golfer (singles).
  */
 export type SideScoring = "team" | "best_ball" | "individual";
@@ -37,14 +37,14 @@ export type MatchFormat =
 
 export const FORMAT_SCORING: Record<MatchFormat, SideScoring> = {
   two_man_scramble: "team",
-  four_ball: "best_ball",
+  four_ball: "team",
   modified_alt_shot: "team",
   singles: "individual",
 };
 
 export const FORMAT_LABEL: Record<MatchFormat, string> = {
   two_man_scramble: "2-Man Scramble",
-  four_ball: "Four-Ball (Best Ball)",
+  four_ball: "Four-Ball",
   modified_alt_shot: "Modified Alternate Shot",
   singles: "Singles",
 };

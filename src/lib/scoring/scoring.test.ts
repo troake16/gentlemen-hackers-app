@@ -161,11 +161,11 @@ describe("Saturday side scoring", () => {
     ]);
   });
 
-  it("uses the team ball for scramble and alt shot, best ball for four-ball", () => {
+  it("uses one team score per pair for scramble, four-ball and alt shot", () => {
     const book: ScoreBook = {
       team: {
-        [sideKey(pairA)]: card([4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4]),
-        [sideKey(pairB)]: card([5, 5, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4]),
+        [sideKey(pairA)]: card([4, 4, 4, 4, 4, 4, 5, 4, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4]),
+        [sideKey(pairB)]: card([5, 5, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4]),
       },
       golfer: {
         a1: card([5, 6, 5, 5, 5, 5], 7),
@@ -185,8 +185,8 @@ describe("Saturday side scoring", () => {
     expect(scoreMiniMatch(altShot, resolveSideCards(altShot, book)).status).toBe("Halved");
   });
 
-  it("waits for both partners before counting a best-ball hole", () => {
-    const book: ScoreBook = { team: {}, golfer: { a1: card([4], 7), b1: card([4], 7), b2: card([4], 7) } };
+  it("ignores individual scores in four-ball (only the pair's score counts)", () => {
+    const book: ScoreBook = { team: {}, golfer: { a1: card([4], 7), a2: card([4], 7), b1: card([4], 7), b2: card([4], 7) } };
     expect(resolveSideCards(fourBall, book).a[6]).toBeNull();
   });
 });
