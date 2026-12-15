@@ -241,7 +241,17 @@ function MatchSection({
                   const winner = s.outcome === "W" ? teamA : s.outcome === "L" ? teamB : undefined;
                   const hw = s.details.holes_won;
                   const hl = s.details.holes_lost;
-                  const score = hw == null ? "" : s.outcome === "L" ? ` ${hl}-${hw}` : ` ${hw}-${hl}`;
+                  const sa = s.details.strokes;
+                  const sb = s.details.opponent_strokes;
+                  const toPar = (n: unknown) => (Number(n) > 0 ? `+${n}` : Number(n) === 0 ? "E" : String(n));
+                  const score =
+                    sa != null && sb != null
+                      ? ` ${toPar(sa)} v ${toPar(sb)}`
+                      : hw == null
+                        ? ""
+                        : s.outcome === "L"
+                          ? ` ${hl}-${hw}`
+                          : ` ${hw}-${hl}`;
                   return (
                     <span
                       key={s.id}
@@ -250,7 +260,7 @@ function MatchSection({
                       title={winner ? `${winner.name} won` : "Halved"}
                     >
                       {segmentLabel(s)}
-                      {winner ? score : " halved"}
+                      {winner ? score : sa != null ? score : " halved"}
                     </span>
                   );
                 })}
@@ -267,6 +277,7 @@ function MatchSection({
 function segmentLabel(r: HistoricResult) {
   const seg = Number(r.details.segment);
   const fmt = { four_ball: "4-Ball", two_man_scramble: "Scramble", modified_alt_shot: "Alt Shot" }[String(r.details.format)];
+  if (r.details.format === "stroke_18") return "18 holes";
   return fmt ?? `Holes ${seg * 6 - 5}-${seg * 6}`;
 }
 
