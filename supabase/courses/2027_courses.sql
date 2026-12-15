@@ -2,18 +2,26 @@
 -- Bear Trap Dunes card). Safe to re-run: upserts by (course_id, name).
 -- Handicap = men's handicap. Rating/slope = men's where the card gives them.
 
--- Friday: Ocean Pines Golf Club (par 72)
+-- Friday: Ocean Pines Golf Club (par 72), 2024 club scorecard. Tee colors from its
+-- "Recommended Tee" key: Professional = Black, Championship = Blue, Middle = Green,
+-- Member = Orange, Forward = Charcoal. Replaces Black/Blue/White/Gold/Red from an older card.
+delete from tees
+where course_id = (select id from courses where name = 'Ocean Pines Golf Club')
+  and name in ('White', 'Gold', 'Red')
+  and id not in (select tee_id from rounds where tee_id is not null
+                 union select tee_id from groups where tee_id is not null);
+
 with c as (select id from courses where name = 'Ocean Pines Golf Club'),
 p as (select array[4,4,4,5,3,4,3,5,4, 4,4,5,3,4,4,3,5,4] par,
-             array[15,11,7,1,17,9,13,5,3, 2,14,8,18,10,12,16,6,4] hcp)
+             array[15,7,11,1,17,9,13,5,3, 2,14,8,18,12,10,16,6,4] hcp)
 insert into tees (course_id, name, par, yardage, handicap, rating, slope)
 select c.id, v.name, p.par, v.yds, p.hcp, v.rating, v.slope
 from c, p, (values
-  ('Black', array[410,411,378,645,196,433,203,497,467, 420,406,495,175,383,417,205,518,415], 74.8, 135),
-  ('Blue',  array[372,395,365,579,184,385,188,482,410, 400,370,480,168,368,400,185,503,398], 70.7, 128),
-  ('White', array[350,379,345,513,153,370,144,470,385, 378,352,460,159,338,380,143,485,375], 69.3, 125),
-  ('Gold',  array[315,355,314,493,116,330,102,430,363, 335,332,458,126,288,358,123,456,350], 67.1, 121),
-  ('Red',   array[247,297,267,430,100,294,96,380,323,  305,253,382,100,244,288,98,403,305],  63.3, 111)
+  ('Black',    array[410,411,378,645,196,433,203,497,467, 420,406,495,175,383,417,205,518,415], 74.9, 136),
+  ('Blue',     array[372,395,365,579,184,385,188,482,410, 400,370,480,168,368,400,185,503,398], 72.6, 130),
+  ('Green',    array[350,379,345,513,153,370,144,470,385, 378,352,460,159,338,380,143,485,375], 70.1, 129),
+  ('Orange',   array[315,355,314,493,116,330,102,430,363, 335,332,458,126,288,358,123,456,350], 67.4, 119),
+  ('Charcoal', array[247,297,267,430,100,294,96,380,323,  305,253,382,100,244,288,98,403,305],  64.1, 111)
 ) v(name, yds, rating, slope)
 on conflict (course_id, name) do update
   set par = excluded.par, yardage = excluded.yardage, handicap = excluded.handicap,
@@ -51,3 +59,9 @@ from c, (values
 on conflict (course_id, name) do update
   set sort = excluded.sort, par = excluded.par, handicap = excluded.handicap,
       handicap_with = excluded.handicap_with, yardages = excluded.yardages;
+
+-- Bear Trap is played from the standard nine tee sets; drop the old 18-hole placeholder.
+delete from tees
+where course_id = (select id from courses where name = 'Bear Trap Dunes') and name = 'Blended'
+  and id not in (select tee_id from rounds where tee_id is not null
+                 union select tee_id from groups where tee_id is not null);
