@@ -1,0 +1,177 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Plus, Search, UserRound } from "lucide-react";
+import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
+import { golferName, type Golfer, type Role } from "@/lib/db";
+import { getSupabase } from "@/lib/supabase/client";
+
+const EMPTY: Omit<Golfer, "id" | "user_id"> = {
+  email: "",
+  role: "member",
+  first_name: "",
+  last_name: "",
+  nickname: "",
+  bio: "",
+  tagline: "",
+  avatar_path: null,
+  first_year: null,
+  active: true,
+};
+
+export function GolfersAdmin() {
+  const [golfers, setGolfers] = useState<Golfer[]>([]);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<Partial<Golfer> | null>(null);
+
+  const load = useCallback(async () => {
+    const { data } = await getSupabase().from("golfers").select("*").order("last_name").order("first_name");
+    setGolfers((data as Golfer[]) ?? []);
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const q = query.toLowerCase();
+    return golfers.filter((g) => `${golferName(g)} ${g.email ?? ""} ${g.nickname ?? ""}`.toLowerCase().includes(q));
+  }, [golfers, query]);
+
+  if (editing) {
+    return (
+      <GolferForm
+        golfer={editing}
+        onDone={async () => {
+          setEditing(null);
+          await load();
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute top-2.5 left-3 size-5 text-ink/40" />
+          <input className={`${inputCls} pl-10`} placeholder="Search golfers" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <Button onClick={() => setEditing({ ...EMPTY })}>
+          <Plus className="size-4" /> Add
+        </Button>
+      </div>
+      <p className="text-xs text-ink/50">
+        A golfer with an email can sign in with it. A <CheckCircle2 className="inline size-3 text-green-700" /> means they have.
+      </p>
+      <ul className="divide-y divide-navy/5 overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
+        {filtered.map((g) => (
+          <li key={g.id}>
+            <button onClick={() => setEditing(g)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+              <UserRound className="size-5 shrink-0 text-navy/40" />
+              <div className="min-w-0 flex-1">
+                <p className={`font-semibold ${g.active ? "text-ink" : "text-ink/40 line-through"}`}>
+                  {golferName(g)}
+                  {!g.first_name && <span className="ml-1 text-xs font-normal text-crimson">needs first name</span>}
+                </p>
+                <p className="truncate text-xs text-ink/50">{g.email || "No login email"}</p>
+              </div>
+              {g.role !== "member" && (
+                <span className="rounded-full bg-parchment px-2 py-0.5 text-[10px] font-semibold text-navy uppercase">{g.role}</span>
+              )}
+              {g.user_id && <CheckCircle2 className="size-4 text-green-700" aria-label="Has signed in" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function GolferForm({ golfer, onDone }: { golfer: Partial<Golfer>; onDone: () => void }) {
+  const [form, setForm] = useState(golfer);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof Golfer>(key: K, value: Golfer[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  async function save() {
+    if (!form.last_name?.trim()) return setError("Last name is required.");
+    setBusy(true);
+    setError(null);
+    const payload = {
+      first_name: form.first_name?.trim() ?? "",
+      last_name: form.last_name.trim(),
+      nickname: form.nickname?.trim() || null,
+      email: form.email?.trim() || null,
+      role: form.role ?? "member",
+      bio: form.bio?.trim() || null,
+      tagline: form.tagline?.trim() || null,
+      first_year: form.first_year || null,
+      active: form.active ?? true,
+    };
+    const supabase = getSupabase();
+    const { error } = form.id
+      ? await supabase.from("golfers").update(payload).eq("id", form.id)
+      : await supabase.from("golfers").insert(payload);
+    setBusy(false);
+    if (error) setError(error.message.includes("golfers_email_key") ? "Another golfer already uses that email." : error.message);
+    else onDone();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="First name">
+          <input className={inputCls} value={form.first_name ?? ""} onChange={(e) => set("first_name", e.target.value)} />
+        </Field>
+        <Field label="Last name">
+          <input className={inputCls} value={form.last_name ?? ""} onChange={(e) => set("last_name", e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Nickname">
+        <input className={inputCls} value={form.nickname ?? ""} onChange={(e) => set("nickname", e.target.value)} placeholder='e.g. "Bear Trap"' />
+      </Field>
+      <Field label="Login email" hint="Whoever signs in with this email becomes this golfer. Leave blank for archive-only.">
+        <input type="email" className={inputCls} value={form.email ?? ""} onChange={(e) => set("email", e.target.value)} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Role">
+          <select className={inputCls} value={form.role ?? "member"} onChange={(e) => set("role", e.target.value as Role)}>
+            <option value="member">Member</option>
+            <option value="spectator">Spectator (read-only)</option>
+            <option value="admin">Admin</option>
+          </select>
+        </Field>
+        <Field label="Hacker since">
+          <input
+            type="number"
+            inputMode="numeric"
+            className={inputCls}
+            value={form.first_year ?? ""}
+            onChange={(e) => set("first_year", e.target.value ? Number(e.target.value) : null)}
+          />
+        </Field>
+      </div>
+      <Field label="Bio (admin-written)">
+        <textarea rows={4} className={inputCls} value={form.bio ?? ""} onChange={(e) => set("bio", e.target.value)} />
+      </Field>
+      <Field label="Tagline / quote" hint="Golfers can also edit this themselves.">
+        <input className={inputCls} value={form.tagline ?? ""} onChange={(e) => set("tagline", e.target.value)} />
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={form.active ?? true} onChange={(e) => set("active", e.target.checked)} className="size-4" />
+        Active club member
+      </label>
+      <ErrorText error={error} />
+      <div className="flex gap-2">
+        <Button onClick={save} busy={busy} className="flex-1">
+          Save
+        </Button>
+        <Button variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}

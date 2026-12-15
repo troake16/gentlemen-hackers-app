@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 
@@ -32,9 +33,16 @@ export function AccountCard() {
           Signed in as <strong>{me.email}</strong>, but that email isn&apos;t on the club roster yet. Ask the admin to add you.
         </p>
       )}
-      <button onClick={signOut} className="mt-3 flex items-center gap-1 text-sm font-semibold text-crimson">
-        <LogOut className="size-4" /> Sign out
-      </button>
+      <div className="mt-3 flex items-center gap-4">
+        {me.golfer?.role === "admin" && (
+          <Link href="/admin" className="flex items-center gap-1 rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-cream">
+            <Settings className="size-4" /> Admin tools
+          </Link>
+        )}
+        <button onClick={signOut} className="flex items-center gap-1 text-sm font-semibold text-crimson">
+          <LogOut className="size-4" /> Sign out
+        </button>
+      </div>
     </div>
   );
 }
