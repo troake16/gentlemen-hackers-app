@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarRange, ChevronRight, Shield, Users } from "lucide-react";
+import { CalendarRange, ChevronRight, Flag, MapPin, Shield, Users } from "lucide-react";
 import { AdminPage } from "@/components/admin/ui";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -8,6 +8,8 @@ export const metadata: Metadata = { title: "Admin" };
 const sections = [
   { href: "/admin/golfers", label: "Golfers", desc: "Names, login emails, roles and bios", icon: Users },
   { href: "/admin/teams", label: "Teams", desc: "Team names, colors, crests, captains and rosters", icon: Shield },
+  { href: "/admin/rounds", label: "Rounds & Tee Times", desc: "Courses, tee times, groups and Saturday/Sunday matchups", icon: Flag },
+  { href: "/admin/courses", label: "Courses", desc: "Courses and tees with par for every hole", icon: MapPin },
   { href: "/admin/trips", label: "Trips", desc: "Dates, first tee, lodging, champions and MVPs", icon: CalendarRange },
 ];
 

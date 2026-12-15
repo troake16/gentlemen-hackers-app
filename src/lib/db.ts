@@ -51,3 +51,70 @@ export interface TeamMember {
 
 export const golferName = (g: Pick<Golfer, "first_name" | "last_name" | "nickname">) =>
   [g.first_name, g.last_name].filter(Boolean).join(" ") || g.nickname || "Unnamed golfer";
+
+export interface Course {
+  id: string;
+  name: string;
+  address: string | null;
+  website: string | null;
+}
+
+export interface Tee {
+  id: string;
+  course_id: string;
+  name: string;
+  par: number[];
+  yardage: number[] | null;
+  rating: number | null;
+  slope: number | null;
+}
+
+export type RoundFormat = "team_scramble" | "pairs_rotation" | "singles_rotation";
+
+export interface Round {
+  id: string;
+  trip_id: string;
+  day_number: number;
+  play_date: string | null;
+  format: RoundFormat;
+  course_id: string | null;
+  tee_id: string | null;
+  status: "scheduled" | "live" | "final";
+  locked: boolean;
+}
+
+export interface Group {
+  id: string;
+  round_id: string;
+  name: string;
+  tee_time: string | null;
+  tee_id: string | null;
+  scorer_id: string | null;
+  sort: number;
+}
+
+export interface GroupPlayer {
+  group_id: string;
+  golfer_id: string;
+  team_id: string;
+  side: string | null;
+  seed: number | null;
+}
+
+export interface MatchRow {
+  id: string;
+  round_id: string;
+  group_id: string;
+  segment: number;
+  format: "two_man_scramble" | "four_ball" | "modified_alt_shot" | "singles";
+  team_a_id: string;
+  team_b_id: string;
+  side_a: string[];
+  side_b: string[];
+}
+
+export const ROUND_DAYS: { day: number; label: string; format: RoundFormat; blurb: string }[] = [
+  { day: 1, label: "Friday", format: "team_scramble", blurb: "4-Man Team Scramble" },
+  { day: 2, label: "Saturday", format: "pairs_rotation", blurb: "2v2 Rotating Formats" },
+  { day: 3, label: "Sunday", format: "singles_rotation", blurb: "1v1 Rotating Singles" },
+];

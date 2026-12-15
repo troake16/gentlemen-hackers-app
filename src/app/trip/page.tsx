@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { MapPin, Navigation } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { ACTIVE_TRIP } from "@/lib/trip";
+import { SUPABASE_ENABLED } from "@/lib/supabase/env";
+import { TripSchedule } from "./trip-schedule";
 
 export const metadata: Metadata = { title: "Trip" };
 
@@ -14,6 +16,9 @@ export default function TripPage() {
   return (
     <div>
       <PageHeader title={`${ACTIVE_TRIP.year} Trip`} subtitle={ACTIVE_TRIP.name} />
+      {SUPABASE_ENABLED ? (
+        <TripSchedule />
+      ) : (
       <section className="space-y-3 px-4 py-5">
         {ACTIVE_TRIP.rounds.map((r) => {
           const m = maps(`${r.course}, MD`);
@@ -37,6 +42,7 @@ export default function TripPage() {
         })}
         <p className="px-1 text-xs text-ink/50">Tee times, lodging and the Rule Book land here once the admin tools are built.</p>
       </section>
+      )}
     </div>
   );
 }
