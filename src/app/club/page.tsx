@@ -3,6 +3,7 @@ import Image from "next/image";
 import { AccountCard } from "@/components/account-card";
 import { ClubRoster } from "@/components/club-roster";
 import { PageHeader } from "@/components/page-header";
+import { PushCard } from "@/components/push-card";
 
 export const metadata: Metadata = { title: "Club" };
 
@@ -19,6 +20,9 @@ export default function ClubPage() {
       <PageHeader title="The Club" subtitle="Members, trophy room and trip archive" />
       <section className="px-4 pt-5">
         <AccountCard />
+        <div className="mt-3">
+          <PushCard />
+        </div>
       </section>
       <ClubRoster />
       <section className="px-4 py-5">

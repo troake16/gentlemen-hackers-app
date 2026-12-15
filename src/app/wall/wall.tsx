@@ -140,7 +140,7 @@ export function Wall() {
                 )
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : a ? golferName(a) : "Member"}</p>
+                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : a ? golferName(a) : p.author_id ? "Member" : "The Club"}</p>
                 <p className="text-[11px] text-ink/50">{ago(p.created_at)}</p>
               </div>
               {(p.author_id === myId || me?.golfer?.role === "admin") && !isUpdate && (
