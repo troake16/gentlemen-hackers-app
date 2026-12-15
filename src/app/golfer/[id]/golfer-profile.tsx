@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronLeft, ExternalLink, Loader2, Star, Trophy } from "lucide-react";
+import { ChevronLeft, ExternalLink, Loader2, Medal, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { golferName } from "@/lib/db";
-import { golferHistory, recPoints, recText, useClubData } from "@/lib/history";
+import { golferHistory, recPoints, recText, useClubData, type Rec } from "@/lib/history";
 import { useMe } from "@/lib/use-me";
 
 export function GolferProfile() {
@@ -27,8 +27,15 @@ export function GolferProfile() {
   const current = h.years.find((y) => d.trips.find((t) => t.year === y.year)?.is_active)?.team;
   const titles = h.trophies.filter((t) => t.kind === "champion");
   const mvps = h.trophies.filter((t) => t.kind === "mvp" || t.kind === "co_mvp");
-  const rivals = [...h.h2h.entries()]
-    .map(([opp, r]) => ({ opp: d.golfers.find((x) => x.id === opp), r }))
+  const others = h.trophies.filter((t) => t.kind !== "champion" && t.kind !== "captain");
+  const captainYears = new Set(h.trophies.filter((t) => t.kind === "captain").map((t) => t.year));
+  const none: Rec = { w: 0, l: 0, h: 0 };
+  const rivals = [...new Set([...h.h2h.keys(), ...h.h2hPairs.keys()])]
+    .map((opp) => {
+      const sun = h.h2h.get(opp) ?? none;
+      const sat = h.h2hPairs.get(opp) ?? none;
+      return { opp: d.golfers.find((x) => x.id === opp), sun, sat, r: { w: sun.w + sat.w, l: sun.l + sat.l, h: sun.h + sat.h } };
+    })
     .filter((x) => x.opp)
     .sort((a, b) => b.r.w + b.r.l + b.r.h - (a.r.w + a.r.l + a.r.h));
   const links = Array.isArray(g.links) ? g.links : [];
@@ -54,16 +61,36 @@ export function GolferProfile() {
       </header>
 
       <div className="space-y-5 px-4 py-5">
-        {h.trophies.length > 0 && (
+        {titles.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
-            {h.trophies.map((t, i) => (
-              <span key={i} className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold ${t.kind === "champion" ? "bg-gold/25 text-navy" : "bg-navy text-cream"}`}>
-                {t.kind === "champion" ? <Trophy className="size-4 text-gold" /> : <Star className="size-4 text-gold" />}
+            {titles.map((t) => (
+              <span
+                key={t.year}
+                className="flex items-center gap-1 rounded-full bg-gold/25 px-3 py-1 text-sm font-semibold text-navy"
+                title={captainYears.has(t.year) ? "Champion and winning captain" : "Champion"}
+              >
+                <Trophy className="size-4 text-gold" />
                 {t.year}
-                {t.kind === "mvp" ? " MVP" : t.kind === "co_mvp" ? " Co-MVP" : t.kind === "other" && t.note ? ` ${t.note}` : ""}
+                {captainYears.has(t.year) && <Medal className="size-4 text-crimson" aria-label="Winning captain" />}
               </span>
             ))}
           </div>
+        )}
+        {others.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {others.map((t, i) => (
+              <span key={i} className="flex items-center gap-1 rounded-full bg-navy px-3 py-1 text-sm font-semibold text-cream">
+                <Star className="size-4 text-gold" />
+                {t.year}
+                {t.kind === "mvp" ? " MVP" : t.kind === "co_mvp" ? " Co-MVP" : t.note ? ` ${t.note}` : ""}
+              </span>
+            ))}
+          </div>
+        )}
+        {captainYears.size > 0 && (
+          <p className="-mt-3 flex items-center justify-center gap-1 text-xs text-ink/50">
+            <Medal className="size-3.5 text-crimson" /> Winning captain
+          </p>
         )}
 
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -109,16 +136,21 @@ export function GolferProfile() {
 
         <section>
           <h2 className="font-display text-2xl text-navy">Head-to-Head</h2>
-          <p className="text-xs text-ink/50">Sunday singles, all-time</p>
+          <p className="text-xs text-ink/50">All-time 6-hole matches against each golfer: Sunday singles plus Saturday 2v2</p>
           {rivals.length === 0 ? (
-            <p className="mt-2 text-sm text-ink/50">No singles matches on record yet.</p>
+            <p className="mt-2 text-sm text-ink/50">No matches on record yet.</p>
           ) : (
             <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
-              {rivals.map(({ opp, r }) => (
+              {rivals.map(({ opp, r, sun, sat }) => (
                 <li key={opp!.id}>
                   <Link href={`/golfer/${opp!.id}`} className="flex items-center gap-3 px-4 py-2">
                     <Avatar golfer={opp!} size={32} />
-                    <span className="flex-1">{golferName(opp!)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{golferName(opp!)}</span>
+                      <span className="block text-[11px] text-ink/50">
+                        Singles {recText(sun)} · 2v2 {recText(sat)}
+                      </span>
+                    </span>
                     <span className={`font-semibold ${recPoints(r) > (r.w + r.l + r.h) / 2 ? "text-green-700" : recPoints(r) < (r.w + r.l + r.h) / 2 ? "text-crimson" : "text-ink/60"}`}>
                       {recText(r)}
                     </span>
