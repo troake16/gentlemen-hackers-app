@@ -44,15 +44,18 @@ export const recPoints = (r: Rec) => r.w + r.h / 2;
 
 export interface Trophy {
   year: number;
-  kind: Award["kind"];
+  /** "captain" = captained the winning team that year. */
+  kind: Award["kind"] | "captain";
   note?: string | null;
 }
 
 export interface GolferHistory {
   trophies: Trophy[];
   career: Rec;
-  /** Singles head-to-head by opponent id. */
+  /** Sunday singles head-to-head by opponent id. */
   h2h: Map<string, Rec>;
+  /** Saturday 2v2 record against each opponent (one per 6-hole match they were on the other side of). */
+  h2hPairs: Map<string, Rec>;
   years: { year: number; team: Team | undefined }[];
 }
 
@@ -79,24 +82,28 @@ export function golferHistory(d: ClubData, golferId: string): GolferHistory {
     if (t.champion_team_name && team?.name === t.champion_team_name && !trophies.some((x) => x.year === t.year && x.kind === "champion")) {
       trophies.push({ year: t.year, kind: "champion" });
     }
+    if (t.champion_team_name && team?.name === t.champion_team_name && team.captain_id === golferId) {
+      trophies.push({ year: t.year, kind: "captain" });
+    }
     if (t.mvp_golfer_id === golferId && !trophies.some((x) => x.year === t.year && x.kind === "mvp")) trophies.push({ year: t.year, kind: "mvp" });
   }
   trophies.sort((a, b) => a.year - b.year);
 
   const career = rec();
   const h2h = new Map<string, Rec>();
+  const h2hPairs = new Map<string, Rec>();
+  const bump = (m: Map<string, Rec>, opp: string, res: keyof Rec) => {
+    const x = m.get(opp) ?? rec();
+    x[res]++;
+    m.set(opp, x);
+  };
   const countedTrips = new Set<string>();
   for (const r of singlesResults(d)) {
     const mine = r.a === golferId ? "A" : r.b === golferId ? "B" : null;
     if (!mine) continue;
     const opp = mine === "A" ? r.b : r.a;
     const res = r.outcome === "H" ? "h" : r.outcome === mine ? "w" : "l";
-    // Only 1v1 matches count for head-to-head.
-    if (r.singles) {
-      const x = h2h.get(opp) ?? rec();
-      x[res]++;
-      h2h.set(opp, x);
-    }
+    bump(r.singles ? h2h : h2hPairs, opp, res);
   }
   // Career record: app matches (each match once, even for pairs) + imported weekend records.
   for (const m of d.matches) {
@@ -121,9 +128,15 @@ export function golferHistory(d: ClubData, golferId: string): GolferHistory {
       const opp = h.golfer_id === golferId ? h.opponent_id! : h.golfer_id!;
       const flip = h.golfer_id !== golferId;
       const res = h.outcome === "H" ? "h" : (h.outcome === "W") !== flip ? "w" : "l";
-      const x = h2h.get(opp) ?? rec();
-      x[res]++;
-      h2h.set(opp, x);
+      bump(h2h, opp, res);
+    }
+    if (h.kind === "pairs_match" && h.outcome) {
+      const sideA = [h.golfer_id, h.details.partner_id as string | undefined];
+      const sideB = [h.opponent_id, h.details.opponent_partner_id as string | undefined];
+      const onA = sideA.includes(golferId);
+      if (!onA && !sideB.includes(golferId)) continue;
+      const res = h.outcome === "H" ? "h" : (h.outcome === "W") === onA ? "w" : "l";
+      for (const opp of onA ? sideB : sideA) if (opp) bump(h2hPairs, opp, res);
     }
   }
 
@@ -135,7 +148,7 @@ export function golferHistory(d: ClubData, golferId: string): GolferHistory {
     .filter((y) => y.team)
     .sort((a, b) => b.year - a.year);
 
-  return { trophies, career, h2h, years };
+  return { trophies, career, h2h, h2hPairs, years };
 }
 
 export function useClubData() {
