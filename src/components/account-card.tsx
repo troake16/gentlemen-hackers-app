@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
+import { setViewAs, SPECTATOR_PREVIEW_ID } from "@/lib/view-as";
+import { ViewAsPicker } from "@/components/view-as";
 
 export function AccountCard() {
   const me = useMe();
@@ -12,6 +14,7 @@ export function AccountCard() {
   if (!me) return null;
 
   async function signOut() {
+    setViewAs(null);
     await getSupabase().auth.signOut();
     router.replace("/login");
   }
@@ -25,7 +28,8 @@ export function AccountCard() {
           </p>
           <p className="flex items-center gap-1 text-sm text-ink/60">
             {me.golfer.role === "admin" && <ShieldCheck className="size-4 text-crimson" />}
-            {me.golfer.role === "admin" ? "Club admin" : me.golfer.role === "spectator" ? "Spectator" : "Member"} · {me.email}
+            {me.golfer.role === "admin" ? "Club admin" : me.golfer.role === "spectator" ? "Spectator" : "Member"}
+            {!me.preview && <> · {me.email}</>}
           </p>
         </>
       ) : (
@@ -33,13 +37,24 @@ export function AccountCard() {
           Signed in as <strong>{me.email}</strong>, but that email isn&apos;t on the club roster yet. Ask the admin to add you.
         </p>
       )}
-      <div className="mt-3 flex items-center gap-4">
+      {me.preview && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-gold/20 px-3 py-2 text-sm text-navy">
+          <span>
+            You&apos;re previewing. Signed in as admin {me.preview.admin.first_name}.
+          </span>
+          <button onClick={() => setViewAs(null)} className="shrink-0 font-semibold text-crimson">
+            Exit preview
+          </button>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         {me.golfer?.role === "admin" && (
           <Link href="/admin" className="flex items-center gap-1 rounded-lg bg-navy px-3 py-1.5 text-sm font-semibold text-cream">
             <Settings className="size-4" /> Admin tools
           </Link>
         )}
-        {me.golfer && (
+        {me.golfer?.role === "admin" && <ViewAsPicker />}
+        {me.golfer && me.golfer.id !== SPECTATOR_PREVIEW_ID && (
           <Link href="/me" className="rounded-lg border border-navy/30 px-3 py-1.5 text-sm font-semibold text-navy">
             My profile
           </Link>
