@@ -79,8 +79,23 @@ export interface Tee {
   name: string;
   par: number[];
   yardage: number[] | null;
+  handicap: number[] | null;
   rating: number | null;
   slope: number | null;
+}
+
+/** A 9-hole loop at a multi-nine course (e.g. Bear Trap Dunes). */
+export interface CourseNine {
+  id: string;
+  course_id: string;
+  name: string;
+  sort: number;
+  par: number[];
+  handicap: number[] | null;
+  /** Handicaps that depend on the partner nine, keyed by that nine's name. */
+  handicap_with: Record<string, number[]>;
+  /** Yardage per tee set, keyed by tee name ("Back", "Club", ...). */
+  yardages: Record<string, number[]>;
 }
 
 export type RoundFormat = "team_scramble" | "pairs_rotation" | "singles_rotation";
