@@ -51,7 +51,7 @@ export function TripResults() {
           </Link>
         </div>
         <div className="flex items-center gap-4 px-5 pt-3 pb-5">
-          <Image src={tripLogo(trip.year)} alt={`${trip.year} trip logo`} width={96} height={96} className="size-24 rounded-xl bg-cream object-cover" />
+          <Image src={tripLogo(trip.year)} alt={`${trip.year} trip logo`} width={96} height={96} className="size-24 rounded-xl bg-cream object-contain p-1" />
           <div className="min-w-0">
             <h1 className="font-display text-5xl leading-none">{trip.year}</h1>
             <p className="text-sm text-cream/80">{trip.name}</p>
