@@ -50,7 +50,7 @@ insert into trips (year, name, location, start_date, end_date, champion_team_nam
   on conflict (year) do update set name = excluded.name, location = excluded.location, start_date = coalesce(trips.start_date, excluded.start_date), end_date = coalesce(trips.end_date, excluded.end_date), champion_team_name = excluded.champion_team_name, mvp_golfer_id = excluded.mvp_golfer_id, notes = excluded.notes;
 insert into trips (year, name, location, start_date, end_date, champion_team_name, mvp_golfer_id, notes) values (2019, 'Ocean City, MD', 'Ocean City, MD', '2019-04-12', '2019-04-14', 'Team Orlando', pg_temp.g('Joe Orlando'), 'Two teams of 8. Sat 2v2 at Ocean Pines GC, Sun 1v1 singles at Bear Trap Dunes, each match three 6-hole points. No Friday team event. Already matched current points (1 per 6-hole match), so no changes.')
   on conflict (year) do update set name = excluded.name, location = excluded.location, start_date = coalesce(trips.start_date, excluded.start_date), end_date = coalesce(trips.end_date, excluded.end_date), champion_team_name = excluded.champion_team_name, mvp_golfer_id = excluded.mvp_golfer_id, notes = excluded.notes;
-insert into trips (year, name, location, start_date, end_date, champion_team_name, mvp_golfer_id, notes) values (2021, 'Ocean City, MD (2020 trip)', 'Ocean City, MD', '2021-04-16', '2021-04-18', 'Team McManus', null, 'The 2020 trip, postponed to April 2021 by COVID. Sat 2v2 at Ocean Pines GC, Sun 1v1 at Bear Trap Dunes. Finished 13.5-13.5 and Team McManus won the tiebreaker. Pat McManus could not make it; the team kept his name and Tim Roake captained. Co-MVP: Pete Arthur.')
+insert into trips (year, name, location, start_date, end_date, champion_team_name, mvp_golfer_id, notes) values (2021, 'Ocean City, MD (2020 trip)', 'Ocean City, MD', '2021-04-16', '2021-04-18', 'Team McManus', null, 'The 2020 trip, postponed to April 2021 by COVID. Sat 2v2 at Ocean Pines GC, Sun 1v1 at Bear Trap Dunes. Finished 13.5-13.5 and Team McManus won the tiebreaker. Pat McManus could not make it; the team kept his name and Tim Roake captained. Co-MVPs: Pete Arthur and Steve Fernandez.')
   on conflict (year) do update set name = excluded.name, location = excluded.location, start_date = coalesce(trips.start_date, excluded.start_date), end_date = coalesce(trips.end_date, excluded.end_date), champion_team_name = excluded.champion_team_name, mvp_golfer_id = excluded.mvp_golfer_id, notes = excluded.notes;
 insert into trips (year, name, location, start_date, end_date, champion_team_name, mvp_golfer_id, notes) values (2022, 'Ocean City, MD', 'Ocean City, MD', '2022-04-22', '2022-04-24', 'Team Simkovich', pg_temp.g('Nick Simkovich'), 'Two teams of 8. Sat 2v2 at OCGC Newport Bay, Sun 1v1 at Bear Trap Dunes. Standardized: dropped the old Saturday bonus point (one half point each way), so 24.5-12.5 became 24-12. Saturday 6-hole points were decided on 6-hole stroke totals (no hole-by-hole scores kept).')
   on conflict (year) do update set name = excluded.name, location = excluded.location, start_date = coalesce(trips.start_date, excluded.start_date), end_date = coalesce(trips.end_date, excluded.end_date), champion_team_name = excluded.champion_team_name, mvp_golfer_id = excluded.mvp_golfer_id, notes = excluded.notes;
@@ -133,6 +133,7 @@ select pg_temp.tm(y, 'Team ' || team), pg_temp.g(n), pg_temp.t(y) from (values
   (2019,'Fernandez','Nick Simkovich'),
   (2019,'Fernandez','Steve Fernandez'),
   (2019,'Fernandez','Dave Pinto'),
+  (2021,'McManus','Pat McManus'),
   (2021,'McManus','Joe Orlando'),
   (2021,'McManus','Tim Roake'),
   (2021,'McManus','Pete Arthur'),
@@ -232,6 +233,7 @@ from (values
   (2021,13,'Cupples',4.5,4,1,1),
   (2021,14,'Cupples',4,3,1,2),
   (2021,17,'Cupples',2.5,2,3,1),
+  (2021,1,'McManus',0,0,0,0),
   (2021,2,'McManus',3.5,3,2,1),
   (2021,11,'McManus',2,2,4,0),
   (2021,3,'McManus',4.5,4,1,1),
@@ -504,6 +506,7 @@ from (values
 ) v(y, a, b, a2, b2, ta, tb, o, seg, fmt, grp, hw, hl);
 insert into awards (golfer_id, year, kind) values (pg_temp.g('Joe Orlando'), 2016, 'champion') on conflict do nothing;
 insert into awards (golfer_id, year, kind) values (pg_temp.g('Dave Pinto'), 2016, 'champion') on conflict do nothing;
+insert into awards (golfer_id, year, kind) values (pg_temp.g('Steve Fernandez'), 2021, 'co_mvp') on conflict do nothing;
 do $$ begin
   if exists (select 1 from historic_results h join trips t on t.id = h.trip_id
              where t.year between 2017 and 2025 and h.kind in ('player_weekend', 'match', 'pairs_match')
