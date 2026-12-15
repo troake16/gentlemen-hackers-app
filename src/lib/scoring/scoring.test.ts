@@ -111,6 +111,7 @@ describe("6-hole match play", () => {
     const r = scoreMiniMatch(singles(1), { a: card([4, 4, 3, 5, 4, 4]), b: card([5, 4, 4, 5, 4, 4]) });
     expect(r).toMatchObject({ state: "final", holesWonA: 2, holesWonB: 0, holesHalved: 4, pointsA: 1, pointsB: 0 });
     expect(r.status).toBe("Won 2 UP (clinched thru 5)"); // 2 up with 1 to play
+    expect(r.holes).toEqual(["A", "H", "A", "H", "H", "H"]);
   });
 
   it("halves an all-square match for 0.5 each", () => {
@@ -143,6 +144,7 @@ describe("6-hole match play", () => {
   it("stops at the first unentered hole", () => {
     const r = scoreMiniMatch(singles(1), { a: card([4, 4, 4, 4]), b: card([5, 5]) });
     expect(r.holesPlayed).toBe(2);
+    expect(r.holes).toEqual(["A", "A", null, null, null, null]);
   });
 });
 

@@ -97,6 +97,8 @@ export interface MiniMatchResult {
   /** Points only populated when final. 1 / 0 / 0.5. */
   pointsA: number;
   pointsB: number;
+  /** Winner of each of the 6 holes in order: side "A", side "B", "H" halved, null not played. */
+  holes: ("A" | "B" | "H" | null)[];
   /** e.g. "2 UP thru 4", "All Square thru 3", "Won 3&2 (final 4 UP)", "Halved". */
   status: string;
 }

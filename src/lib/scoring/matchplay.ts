@@ -57,16 +57,18 @@ export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchRes
   let halved = 0;
   let played = 0;
   let decidedAt: number | null = null;
+  const holeWinners: MiniMatchResult["holes"] = holes.map(() => null);
 
   for (const hole of holes) {
     const a = cards.a[hole - 1];
     const b = cards.b[hole - 1];
     // Holes must be played in order; stop counting at the first gap.
     if (a === null || b === null) break;
-    played++;
     if (a < b) wonA++;
     else if (b < a) wonB++;
     else halved++;
+    holeWinners[played] = a < b ? "A" : b < a ? "B" : "H";
+    played++;
     if (decidedAt === null && Math.abs(wonA - wonB) > holes.length - played) {
       decidedAt = played;
     }
@@ -91,6 +93,7 @@ export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchRes
     decided: decidedAt !== null,
     pointsA,
     pointsB,
+    holes: holeWinners,
     status: describe(state, margin, played, remaining, decidedAt, holes.length),
   };
 }

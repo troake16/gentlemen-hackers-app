@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HoleStrip } from "@/components/hole-strip";
 import { PageHeader } from "@/components/page-header";
 import { computeStandings, FORMAT_LABEL } from "@/lib/scoring";
 import { DEMO_TEAMS, demoBoard } from "@/lib/demo";
@@ -78,6 +79,9 @@ export default function LeaderboardPage() {
                   {leader ? `${leader.name.split(" ")[0]} ` : ""}
                   {result.status}
                 </span>
+              </div>
+              <div className="mt-2">
+                <HoleStrip holes={result.holes} colorA={a.color} colorB={b.color} />
               </div>
             </div>
           );
