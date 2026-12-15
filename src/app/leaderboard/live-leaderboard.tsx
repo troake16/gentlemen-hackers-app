@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Loader2, PencilLine, Radio } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
+import { WhatItTakes } from "@/components/what-it-takes";
 import { golferName } from "@/lib/db";
 import { computeBoard, useTournament, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, type Segment } from "@/lib/scoring";
@@ -71,6 +72,11 @@ export function LiveLeaderboard() {
                 <span className="font-display text-2xl text-crimson tabular-nums">{fmt(s.total)}</span>
                 {s.projectedTotal !== s.total && <span className="block text-[10px] text-ink/50">proj {fmt(s.projectedTotal)}</span>}
               </span>
+              <WhatItTakes
+                className="col-span-5 col-start-2 -mt-1"
+                scenario={board.scenarios.find((x) => x.teamId === s.teamId)}
+                teamName={(id) => team(id)?.name ?? "the leader"}
+              />
             </div>
           );
         })}

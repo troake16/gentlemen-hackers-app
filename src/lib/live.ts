@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   computeGolferStandings,
+  computeScenarios,
   computeStandings,
   emptyCard,
   resolveSideCards,
@@ -13,6 +14,8 @@ import {
   type ScoredMatch,
   type ScrambleResult,
   type Segment,
+  type TeamScenario,
+  unscheduledMatches,
 } from "@/lib/scoring";
 import type { Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
@@ -68,6 +71,8 @@ export interface LiveBoard {
   /** Per Friday group: team id and holes played, for "thru N". */
   matches: (ScoredMatch & { groupId: string })[];
   standings: ReturnType<typeof computeStandings>;
+  /** "What it takes" per team, once Friday is final. */
+  scenarios: TeamScenario[];
   golferStandings: ReturnType<typeof computeGolferStandings>;
 }
 
@@ -94,10 +99,14 @@ export function computeBoard(t: Tournament): LiveBoard {
     return { day: round.format === "pairs_rotation" ? ("saturday" as const) : ("sunday" as const), match, result, groupId: row.group_id };
   });
 
+  const standings = computeStandings(t.teams.map((x) => x.id), friday, matches);
+  const rosterSizes = Object.fromEntries(t.teams.map((x) => [x.id, t.members.filter((m) => m.team_id === x.id).length]));
+
   return {
     friday,
     matches,
-    standings: computeStandings(t.teams.map((x) => x.id), friday, matches),
+    standings,
+    scenarios: computeScenarios(standings, matches, friday?.final ?? false, unscheduledMatches(rosterSizes, matches)),
     golferStandings: computeGolferStandings(matches),
   };
 }
