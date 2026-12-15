@@ -59,12 +59,21 @@ export interface GolferHistory {
   years: { year: number; team: Team | undefined }[];
 }
 
-/** Final 1v1 results from matches played in the app, plus imported ones. */
+/**
+ * App matches that count toward history: only rounds the admin has finalized (locked).
+ * Scores entered for a round still in progress, or test scores ahead of a trip, stay out of records.
+ */
+function finishedMatches(d: ClubData) {
+  const done = new Set(d.rounds.filter((r) => r.locked || r.status === "final").map((r) => r.id));
+  return d.matches.filter((m) => done.has(m.round_id));
+}
+
+/** Final results from matches played in the app (1v1 and 2v2), one row per opponent pairing. */
 function singlesResults(d: ClubData) {
   const out: { a: string; b: string; outcome: "A" | "B" | "H"; singles: boolean }[] = [];
   const byGroup = new Map<string, HoleScoreRow[]>();
   for (const s of d.scores) byGroup.set(s.group_id, [...(byGroup.get(s.group_id) ?? []), s]);
-  for (const m of d.matches) {
+  for (const m of finishedMatches(d)) {
     const mm = toMiniMatch(m);
     const r = scoreMiniMatch(mm, resolveSideCards(mm, scoreBook(byGroup.get(m.group_id) ?? [])));
     if (r.state !== "final") continue;
@@ -106,7 +115,7 @@ export function golferHistory(d: ClubData, golferId: string): GolferHistory {
     bump(r.singles ? h2h : h2hPairs, opp, res);
   }
   // Career record: app matches (each match once, even for pairs) + imported weekend records.
-  for (const m of d.matches) {
+  for (const m of finishedMatches(d)) {
     const side = m.side_a.includes(golferId) ? "A" : m.side_b.includes(golferId) ? "B" : null;
     if (!side) continue;
     const mm = toMiniMatch(m);
