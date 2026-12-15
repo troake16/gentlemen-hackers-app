@@ -199,7 +199,7 @@ function TripForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
           </select>
         </Field>
       </div>
-      <Field label="Rule Book" hint="Format, points, tie-breakers and house rules (like the Passenger Rule).">
+      <Field label="Rule Book" hint="Shown on Trip → Rule Book. Start a line with # for a heading, ## for a subheading, - for bullets, ! for a callout. Blank line = new paragraph.">
         <textarea rows={8} className={inputCls} value={form.rules_md ?? ""} onChange={(e) => set("rules_md", e.target.value)} />
       </Field>
       <Field label="Notes">

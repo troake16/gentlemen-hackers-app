@@ -1,25 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, Flag, MapPin } from "lucide-react";
-import { Countdown } from "@/components/countdown";
+import { ChevronRight, Flag } from "lucide-react";
+import { ChecklistCard } from "@/components/checklist-card";
+import { TripHero } from "@/components/trip-hero";
 import { ACTIVE_TRIP } from "@/lib/trip";
 
 export default function Home() {
   return (
     <div>
       <section className="pt-safe relative overflow-hidden bg-navy text-cream">
-        <div className="flex flex-col items-center px-5 pt-8 pb-6 text-center">
+        <div className="flex flex-col items-center px-5 pt-8 text-center">
           <Image src="/brand/crest.png" alt="Gentlemen Hackers Golf Club crest" width={148} height={148} priority className="drop-shadow-lg" />
           <p className="mt-4 text-xs tracking-[0.3em] text-cream/60 uppercase">Est. 2015</p>
           <h1 className="font-display text-5xl leading-none tracking-wide">Gentlemen Hackers</h1>
-          <p className="mt-2 flex items-center gap-1 text-sm text-cream/80">
-            <MapPin className="size-4" /> {ACTIVE_TRIP.year} · {ACTIVE_TRIP.name}
-          </p>
         </div>
-        <div className="px-5 pb-6">
-          <p className="mb-2 text-center text-[11px] tracking-[0.25em] text-cream/60 uppercase">Until first tee</p>
-          <Countdown target={ACTIVE_TRIP.firstTeeAt} />
-        </div>
+        <TripHero />
         <div className="h-1 bg-crimson" />
       </section>
 
@@ -52,6 +47,7 @@ export default function Home() {
           Enter scores <ChevronRight className="size-5" />
         </Link>
       </section>
+      <ChecklistCard />
     </div>
   );
 }
