@@ -1,0 +1,40 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { Trophy } from "lucide-react";
+import { useClubData } from "@/lib/history";
+
+/** Years that have a trip logo in /public/brand/trips. Others show the club crest. */
+export const TRIP_LOGOS = new Set([2023, 2024, 2025, 2026]);
+export const tripLogo = (year: number) => (TRIP_LOGOS.has(year) ? `/brand/trips/${year}.png` : "/brand/crest.png");
+
+/** Past trips, newest first, each linking to its results page. */
+export function TripArchive() {
+  const d = useClubData();
+  const active = d?.trips.find((t) => t.is_active);
+  const past = (d?.trips ?? []).filter((t) => !t.is_active && (!active || t.year < active.year)).sort((a, b) => b.year - a.year);
+
+  return (
+    <section className="px-4 py-5">
+      <h2 className="font-display text-2xl tracking-wide text-navy">Trip Archive</h2>
+      {d && past.length === 0 && <p className="mt-2 text-sm text-ink/50">No past trips yet.</p>}
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {past.map((t) => (
+          <Link key={t.id} href={`/club/${t.year}`} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
+            <Image src={tripLogo(t.year)} alt={`${t.year} trip logo`} width={320} height={320} className="aspect-square w-full bg-parchment object-cover" />
+            <div className="px-3 py-2">
+              <p className="font-display text-xl text-navy">{t.year}</p>
+              <p className="truncate text-xs text-ink/60">{t.name}</p>
+              {t.champion_team_name && (
+                <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-semibold text-navy">
+                  <Trophy className="size-3 shrink-0 text-gold" /> {t.champion_team_name}
+                </p>
+              )}
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}

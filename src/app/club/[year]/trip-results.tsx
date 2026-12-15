@@ -1,0 +1,267 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
+import { tripLogo } from "@/components/trip-archive";
+import { golferName, type Golfer, type Team } from "@/lib/db";
+import { useClubData, type HistoricResult } from "@/lib/history";
+
+const OUTCOME_CLS = { W: "bg-green-700 text-white", L: "bg-crimson text-white", H: "bg-ink/15 text-ink" } as const;
+
+/** Results page for a past trip, built from imported history (historic_results). */
+export function TripResults() {
+  const { year } = useParams<{ year: string }>();
+  const d = useClubData();
+
+  if (!d) {
+    return (
+      <p className="flex justify-center py-16 text-ink/50">
+        <Loader2 className="size-6 animate-spin" />
+      </p>
+    );
+  }
+  const trip = d.trips.find((t) => t.year === Number(year));
+  if (!trip) return <p className="px-5 py-16 text-center text-ink/60">Trip not found.</p>;
+
+  const golfer = (id: string | null) => d.golfers.find((g) => g.id === id);
+  const name = (id: string | null) => {
+    const g = golfer(id);
+    return g ? golferName(g) : "?";
+  };
+  const teams = d.teams
+    .filter((t) => t.trip_id === trip.id)
+    .sort((a, b) => (a.final_position ?? 99) - (b.final_position ?? 99) || a.name.localeCompare(b.name));
+  const teamByName = new Map(teams.map((t) => [t.name, t]));
+  const hist = d.historic.filter((h) => h.trip_id === trip.id);
+  const records = new Map(hist.filter((h) => h.kind === "team_record").map((h) => [h.team_name, h]));
+  const friday = hist.filter((h) => h.kind === "friday_scramble").sort((a, b) => Number(b.value) - Number(a.value));
+  const pairs = groupMatches(hist.filter((h) => h.kind === "pairs_match"), true);
+  const singles = groupMatches(hist.filter((h) => h.kind === "match"), false);
+  const players = hist.filter((h) => h.kind === "player_weekend").sort((a, b) => Number(b.value) - Number(a.value));
+  const mvps = [trip.mvp_golfer_id, ...d.awards.filter((a) => a.year === trip.year && (a.kind === "mvp" || a.kind === "co_mvp")).map((a) => a.golfer_id)]
+    .filter((id, i, all): id is string => !!id && all.indexOf(id) === i);
+  const dates = trip.start_date && trip.end_date ? `${fmtDate(trip.start_date)} – ${fmtDate(trip.end_date)}` : null;
+
+  return (
+    <div>
+      <header className="pt-safe bg-navy text-cream">
+        <div className="px-4 pt-4">
+          <Link href="/club" className="flex items-center gap-1 text-sm text-cream/70">
+            <ChevronLeft className="size-4" /> The Club
+          </Link>
+        </div>
+        <div className="flex items-center gap-4 px-5 pt-3 pb-5">
+          <Image src={tripLogo(trip.year)} alt={`${trip.year} trip logo`} width={96} height={96} className="size-24 rounded-xl bg-cream object-cover" />
+          <div className="min-w-0">
+            <h1 className="font-display text-5xl leading-none">{trip.year}</h1>
+            <p className="text-sm text-cream/80">{trip.name}</p>
+            {dates && <p className="text-xs text-cream/60">{dates}</p>}
+          </div>
+        </div>
+        <div className="h-1 bg-crimson" />
+      </header>
+
+      <div className="space-y-5 px-4 py-5">
+        {trip.champion_team_name && (
+          <div className="rounded-xl bg-gold/20 p-4 text-center">
+            <Trophy className="mx-auto size-7 text-gold" />
+            <p className="font-display text-3xl text-navy">{trip.champion_team_name}</p>
+            <p className="text-xs tracking-wider text-ink/60 uppercase">Champions</p>
+            {mvps.length > 0 && (
+              <p className="mt-2 flex items-center justify-center gap-1 text-sm font-semibold text-navy">
+                <Star className="size-4 text-gold" /> {mvps.length > 1 ? "Co-MVPs" : "MVP"}: {mvps.map(name).join(" & ")}
+              </p>
+            )}
+          </div>
+        )}
+
+        <section>
+          <h2 className="font-display text-2xl text-navy">Final Standings</h2>
+          <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+            {teams.map((t) => {
+              const r = records.get(t.name);
+              return (
+                <li key={t.id} className="flex items-center gap-3 px-4 py-2">
+                  <span className="w-5 text-center font-display text-xl text-navy">{t.final_position ?? ""}</span>
+                  <span className="size-3 rounded-full" style={{ background: t.color }} />
+                  <span className="flex-1 font-semibold">{t.name}</span>
+                  {r?.label && <span className="text-xs text-ink/50">{r.label}</span>}
+                  {t.final_points != null && <span className="w-10 text-right font-display text-xl text-navy">{Number(t.final_points)}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {records.size > 0 && <p className="mt-1 text-xs text-ink/50">Points on today&apos;s scoring. Record is 6-hole matches won-lost-halved.</p>}
+        </section>
+
+        {friday.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">Friday Scramble</h2>
+            {friday[0].details.course && <p className="text-xs text-ink/50">{String(friday[0].details.course)}</p>}
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {friday.map((f) => (
+                <li key={f.id} className="flex items-center gap-3 px-4 py-2">
+                  <span className="w-8 text-sm font-semibold text-ink/60">{f.label}</span>
+                  <TeamDot team={teamByName.get(f.team_name ?? "")} />
+                  <span className="flex-1">{f.team_name}</span>
+                  <span className="text-sm text-ink/60">{toPar(Number(f.details.to_par))}</span>
+                  <span className="w-10 text-right font-semibold text-navy">{Number(f.value)} pts</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {pairs.length > 0 && (
+          <MatchSection title="Saturday 2v2" groups={pairs} name={name} teamByName={teamByName} />
+        )}
+        {singles.length > 0 && (
+          <MatchSection title="Sunday Singles" groups={singles} name={name} teamByName={teamByName} />
+        )}
+
+        {players.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">Player Points</h2>
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {players.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/golfer/${p.golfer_id}`} className="flex items-center gap-3 px-4 py-2">
+                    <TeamDot team={teamByName.get(p.team_name ?? "")} />
+                    <span className="flex-1">{name(p.golfer_id)}</span>
+                    <span className="text-xs text-ink/50">{p.label}</span>
+                    <span className="w-10 text-right font-semibold text-navy">{Number(p.value)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-ink/50">Match points plus the team&apos;s Friday scramble points.</p>
+          </section>
+        )}
+
+        <section>
+          <h2 className="font-display text-2xl text-navy">Rosters</h2>
+          <div className="mt-2 space-y-2">
+            {teams.map((t) => {
+              const roster = d.members
+                .filter((m) => m.team_id === t.id)
+                .map((m) => golfer(m.golfer_id))
+                .filter((g): g is Golfer => !!g);
+              return (
+                <div key={t.id} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm" style={{ borderLeft: `5px solid ${t.color}` }}>
+                  <p className="font-semibold text-navy">{t.name}</p>
+                  {roster.length === 0 ? (
+                    <p className="text-sm text-ink/50">Roster not added yet.</p>
+                  ) : (
+                    <p className="text-sm text-ink/80">
+                      {roster.map((g, i) => (
+                        <span key={g.id}>
+                          {i > 0 && ", "}
+                          <Link href={`/golfer/${g.id}`} className={t.captain_id === g.id ? "font-semibold" : ""}>
+                            {golferName(g)}
+                          </Link>
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {trip.notes && (
+          <section className="rounded-xl bg-parchment p-4">
+            <h2 className="text-xs font-semibold tracking-wider text-ink/60 uppercase">About these results</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink/80">{trip.notes}</p>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface MatchGroup {
+  key: string;
+  first: HistoricResult;
+  segments: HistoricResult[];
+}
+
+/** One card per matchup (same players), with its three 6-hole segments. */
+function groupMatches(rows: HistoricResult[], pairs: boolean): MatchGroup[] {
+  const map = new Map<string, MatchGroup>();
+  for (const r of rows) {
+    const key = pairs
+      ? [r.golfer_id, r.details.partner_id, r.opponent_id, r.details.opponent_partner_id].join("|")
+      : [r.golfer_id, r.opponent_id].sort().join("|");
+    const g = map.get(key) ?? { key, first: r, segments: [] };
+    g.segments.push(r);
+    map.set(key, g);
+  }
+  const groups = [...map.values()];
+  for (const g of groups) g.segments.sort((a, b) => Number(a.details.segment) - Number(b.details.segment));
+  return groups.sort((a, b) => String(a.first.details.group ?? "").localeCompare(String(b.first.details.group ?? "")));
+}
+
+function MatchSection({
+  title,
+  groups,
+  name,
+  teamByName,
+}: {
+  title: string;
+  groups: MatchGroup[];
+  name: (id: string | null) => string;
+  teamByName: Map<string, Team>;
+}) {
+  return (
+    <section>
+      <h2 className="font-display text-2xl text-navy">{title}</h2>
+      <div className="mt-2 space-y-2">
+        {groups.map(({ key, first, segments }) => {
+          const side = (lead: string | null, partner: unknown) => [lead, partner as string | undefined].filter(Boolean).map((id) => name(id as string)).join(" & ");
+          const a = side(first.golfer_id, first.details.partner_id);
+          const b = side(first.opponent_id, first.details.opponent_partner_id);
+          const pts = segments.reduce((s, r) => s + (r.outcome === "W" ? 1 : r.outcome === "H" ? 0.5 : 0), 0);
+          return (
+            <div key={key} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm">
+              <div className="flex items-center gap-2 text-sm">
+                <TeamDot team={teamByName.get(first.team_name ?? "")} />
+                <span className="flex-1 font-semibold">{a}</span>
+                <span className="font-display text-lg text-navy">{pts}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <TeamDot team={teamByName.get(String(first.details.opponent_team ?? ""))} />
+                <span className="flex-1 font-semibold">{b}</span>
+                <span className="font-display text-lg text-navy">{segments.length - pts}</span>
+              </div>
+              <div className="mt-2 flex gap-1.5">
+                {segments.map((s) => (
+                  <span key={s.id} className={`flex-1 rounded px-1.5 py-1 text-center text-[11px] ${OUTCOME_CLS[(s.outcome ?? "H") as keyof typeof OUTCOME_CLS]}`}>
+                    {segmentLabel(s)} {s.outcome === "W" ? "won" : s.outcome === "L" ? "lost" : "halved"}
+                    {s.details.holes_won != null && ` ${s.details.holes_won}-${s.details.holes_lost}`}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-xs text-ink/50">Results shown for the first-named side. Each 6-hole match is worth 1 point.</p>
+    </section>
+  );
+}
+
+function segmentLabel(r: HistoricResult) {
+  const seg = Number(r.details.segment);
+  const fmt = { four_ball: "4-Ball", two_man_scramble: "Scramble", modified_alt_shot: "Alt Shot" }[String(r.details.format)];
+  return fmt ?? `Holes ${seg * 6 - 5}-${seg * 6}`;
+}
+
+function TeamDot({ team }: { team: Team | undefined }) {
+  return <span className="size-2.5 shrink-0 rounded-full" style={{ background: team?.color ?? "#ccc" }} />;
+}
+
+const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
+const fmtDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
