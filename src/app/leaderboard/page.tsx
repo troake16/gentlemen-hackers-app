@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { HoleStrip } from "@/components/hole-strip";
 import { PageHeader } from "@/components/page-header";
-import { computeStandings, FORMAT_LABEL } from "@/lib/scoring";
+import { WhatItTakes } from "@/components/what-it-takes";
+import { computeScenarios, computeStandings, FORMAT_LABEL, unscheduledMatches } from "@/lib/scoring";
 import { DEMO_TEAMS, demoBoard } from "@/lib/demo";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { LiveLeaderboard } from "./live-leaderboard";
@@ -26,6 +27,12 @@ function DemoLeaderboard() {
   const { friday, matches } = demoBoard();
   const standings = computeStandings(DEMO_TEAMS.map((t) => t.id), friday, matches);
   const team = (id: string) => DEMO_TEAMS.find((t) => t.id === id)!;
+  const scenarios = computeScenarios(
+    standings,
+    matches,
+    friday.final,
+    unscheduledMatches(Object.fromEntries(DEMO_TEAMS.map((t) => [t.id, 4])), matches),
+  );
 
   return (
     <div>
@@ -62,6 +69,11 @@ function DemoLeaderboard() {
                     <span className="block text-[10px] text-ink/50">proj {fmt(s.projectedTotal)}</span>
                   )}
                 </span>
+                <WhatItTakes
+                  className="col-span-5 col-start-2 -mt-1"
+                  scenario={scenarios.find((x) => x.teamId === s.teamId)}
+                  teamName={(id) => team(id).name}
+                />
               </div>
             );
           })}
