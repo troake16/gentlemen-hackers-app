@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CloudOff, Loader2, Lock, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, CloudOff, Eraser, Loader2, Lock, Minus, Plus } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
 import { golferName, ROUND_DAYS, type Group, type Round } from "@/lib/db";
 import { postScoreUpdates } from "@/lib/auto-posts";
 import { parFor, scoreBook, toMiniMatch, useTournament, type Tournament } from "@/lib/live";
-import { flushQueue, pendingCount, saveScores, type ScoreWrite } from "@/lib/score-queue";
+import { clearHole, flushQueue, pendingCount, saveScores, type ScoreWrite } from "@/lib/score-queue";
 import { FORMAT_LABEL, FORMAT_SCORING, resolveSideCards, SATURDAY_FORMATS, scoreMiniMatch, sideKey, type Segment } from "@/lib/scoring";
 import { useMe } from "@/lib/use-me";
 
@@ -80,7 +80,9 @@ export function ScoreEntry() {
   const group = t.groups.find((g) => g.id === groupId);
   if (group) {
     const round = t.rounds.find((r) => r.id === group.round_id)!;
-    return <GroupScorer t={t} round={round} group={group} onBack={() => setGroupId(null)} onLocalSave={(rows) => setT((prev) => (prev ? mergeScores(prev, rows) : prev))} />;
+    return <GroupScorer t={t} round={round} group={group} onBack={() => setGroupId(null)} onLocalSave={(rows) => setT((prev) => (prev ? mergeScores(prev, rows) : prev))}
+        onLocalClear={(h) => setT((prev) => (prev ? { ...prev, scores: prev.scores.filter((s) => !(s.group_id === group.id && s.hole === h)) } : prev))}
+      />;
   }
 
   return (
@@ -141,12 +143,14 @@ function GroupScorer({
   group,
   onBack,
   onLocalSave,
+  onLocalClear,
 }: {
   t: Tournament;
   round: Round;
   group: Group;
   onBack: () => void;
   onLocalSave: (rows: ScoreWrite[]) => void;
+  onLocalClear: (hole: number) => void;
 }) {
   const me = useMe();
   const rows = t.scores.filter((s) => s.group_id === group.id);
@@ -158,6 +162,7 @@ function GroupScorer({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [queued, setQueued] = useState(0);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read local queue once
@@ -207,6 +212,28 @@ function GroupScorer({
     setBusy(false);
   }
 
+  const holeHasScores = rows.some((r) => r.hole === hole);
+
+  async function clear() {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    try {
+      await clearHole(group.id, hole);
+      onLocalClear(hole);
+      setQueued(pendingCount());
+      setDraft({});
+      setNote(`Hole ${hole} cleared.`);
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+    setConfirmClear(false);
+    setBusy(false);
+  }
+
   return (
     <div className="px-4 py-4">
       <button onClick={onBack} className="mb-3 flex items-center gap-1 text-sm font-semibold text-navy">
@@ -225,7 +252,7 @@ function GroupScorer({
       )}
 
       <div className="flex items-center justify-between rounded-xl bg-navy px-3 py-3 text-cream">
-        <button onClick={() => { setHole(Math.max(1, hole - 1)); setDraft({}); }} className="p-2" aria-label="Previous hole">
+        <button onClick={() => { setHole(Math.max(1, hole - 1)); setDraft({}); setConfirmClear(false); }} className="p-2" aria-label="Previous hole">
           <ChevronLeft className="size-6" />
         </button>
         <div className="text-center">
@@ -235,7 +262,7 @@ function GroupScorer({
             {format && ` · ${FORMAT_LABEL[format]}`}
           </p>
         </div>
-        <button onClick={() => { setHole(Math.min(18, hole + 1)); setDraft({}); }} className="p-2" aria-label="Next hole">
+        <button onClick={() => { setHole(Math.min(18, hole + 1)); setDraft({}); setConfirmClear(false); }} className="p-2" aria-label="Next hole">
           <ChevronRight className="size-6" />
         </button>
       </div>
@@ -249,6 +276,7 @@ function GroupScorer({
               onClick={() => {
                 setHole(h);
                 setDraft({});
+                setConfirmClear(false);
               }}
               className={`rounded py-1 text-xs font-semibold ${h === hole ? "bg-crimson text-cream" : done ? "bg-navy/15 text-navy" : "bg-white text-ink/40"}`}
             >
@@ -287,6 +315,16 @@ function GroupScorer({
           {busy && <Loader2 className="size-5 animate-spin" />}
           Save hole {hole}
           {hole < 18 ? " & next" : ""}
+        </button>
+      )}
+      {!round.locked && holeHasScores && (
+        <button
+          onClick={clear}
+          disabled={busy}
+          className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold disabled:opacity-60 ${confirmClear ? "border-crimson bg-crimson/10 text-crimson" : "border-navy/20 text-navy"}`}
+        >
+          <Eraser className="size-4" />
+          {confirmClear ? `Tap again to clear all scores on hole ${hole}` : `Clear hole ${hole}`}
         </button>
       )}
       {subjects.length === 0 && <p className="mt-4 text-center text-sm text-ink/60">This group isn&apos;t set up yet. Ask the admin to finish the matchups.</p>}

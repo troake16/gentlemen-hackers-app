@@ -69,3 +69,14 @@ export async function flushQueue(): Promise<number> {
   store([]);
   return 0;
 }
+
+/**
+ * Remove every score for one hole in a group (e.g. it was entered on the wrong hole).
+ * Needs signal; also drops anything for that hole still waiting in the offline queue.
+ */
+export async function clearHole(groupId: string, hole: number): Promise<void> {
+  store(pending().filter((r) => !(r.group_id === groupId && r.hole === hole)));
+  if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("No signal. Try clearing again when you're back in range.");
+  const { error } = await getSupabase().from("hole_scores").delete().eq("group_id", groupId).eq("hole", hole);
+  if (error) throw new Error(error.message.includes("row-level security") ? "This round is locked or you're not in this group." : error.message);
+}
