@@ -62,9 +62,15 @@ export interface GolferHistory {
 /**
  * App matches that count toward history: only rounds the admin has finalized (locked).
  * Scores entered for a round still in progress, or test scores ahead of a trip, stay out of records.
+ * A round dated after today never counts, even if locked.
  */
 function finishedMatches(d: ClubData) {
-  const done = new Set(d.rounds.filter((r) => r.locked || r.status === "final").map((r) => r.id));
+  // Also skip rounds dated in the future, so test rounds an admin locks before the trip never count.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const done = new Set(
+    d.rounds.filter((r) => (r.locked || r.status === "final") && (!r.play_date || r.play_date <= today)).map((r) => r.id),
+  );
   return d.matches.filter((m) => done.has(m.round_id));
 }
 
