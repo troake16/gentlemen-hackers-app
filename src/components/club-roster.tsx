@@ -3,20 +3,31 @@
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { golferName } from "@/lib/db";
 import { golferHistory, useClubData } from "@/lib/history";
 
-/** Active trip's teams with their golfers, plus all-time title leaders. */
+/** Active trip's teams with their golfers, then every member of the club. */
 export function ClubRoster() {
   const d = useClubData();
   if (!d) return null;
   const trip = d.trips.find((t) => t.is_active);
   const teams = d.teams.filter((t) => t.trip_id === trip?.id).sort((a, b) => a.name.localeCompare(b.name));
-  const titles = d.golfers
-    .map((g) => ({ g, n: golferHistory(d, g.id).trophies.filter((t) => t.kind === "champion").length }))
-    .filter((x) => x.n > 0)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 5);
+
+  const yearOf = (tripId: string) => d.trips.find((t) => t.id === tripId)?.year;
+  const members = d.golfers
+    .filter((g) => g.role !== "spectator")
+    .map((g) => {
+      const years = d.members
+        .filter((m) => m.golfer_id === g.id)
+        .map((m) => yearOf(d.teams.find((t) => t.id === m.team_id)?.trip_id ?? ""))
+        .filter((y): y is number => !!y);
+      const since = g.first_year ?? (years.length ? Math.min(...years) : null);
+      // Trips played: rostered years before the upcoming one.
+      const trips = new Set(years.filter((y) => !trip || y < trip.year)).size;
+      const titles = golferHistory(d, g.id).trophies.filter((t) => t.kind === "champion").length;
+      return { g, since, trips, titles };
+    })
+    .filter((x) => x.since !== null)
+    .sort((a, b) => a.g.last_name.localeCompare(b.g.last_name) || a.g.first_name.localeCompare(b.g.first_name));
 
   return (
     <>
@@ -48,22 +59,39 @@ export function ClubRoster() {
           </div>
         </section>
       )}
-      {titles.length > 0 && (
-        <section className="px-4 pt-5">
-          <h2 className="font-display text-2xl tracking-wide text-navy">Most Titles</h2>
-          <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
-            {titles.map(({ g, n }) => (
-              <li key={g.id}>
-                <Link href={`/golfer/${g.id}`} className="flex items-center gap-3 px-4 py-2">
-                  <Avatar golfer={g} size={32} />
-                  <span className="flex-1">{golferName(g)}</span>
-                  <span className="flex items-center gap-1 font-semibold text-navy">
-                    <Trophy className="size-4 text-gold" /> {n}
+      {members.length > 0 && (
+        <section className="px-4 py-5">
+          <h2 className="font-display text-2xl tracking-wide text-navy">The Members</h2>
+          <p className="text-xs text-ink/50">
+            {members.length} Hackers since {Math.min(...members.map((m) => m.since!))}
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {members.map(({ g, since, trips, titles }) => (
+              <Link
+                key={g.id}
+                href={`/golfer/${g.id}`}
+                className="flex flex-col items-center gap-1 rounded-xl border border-navy/10 bg-white px-1 py-3 text-center shadow-sm"
+              >
+                <Avatar golfer={g} size={56} />
+                <span className="text-xs leading-tight font-semibold text-navy">
+                  {g.first_name}
+                  <br />
+                  {g.last_name}
+                </span>
+                <span className="text-[10px] text-ink/50">Since {since}</span>
+                {(titles > 0 || trips > 0) && (
+                  <span className="flex items-center gap-1.5 text-[10px] text-ink/60">
+                    {trips > 0 && <span>{trips} {trips === 1 ? "trip" : "trips"}</span>}
+                    {titles > 0 && (
+                      <span className="flex items-center gap-0.5 font-semibold text-navy">
+                        <Trophy className="size-3 text-gold" /> {titles}
+                      </span>
+                    )}
                   </span>
-                </Link>
-              </li>
+                )}
+              </Link>
             ))}
-          </ul>
+          </div>
         </section>
       )}
     </>

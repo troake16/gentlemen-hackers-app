@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClubData, HistoricResult } from "./history";
-import { aces, bestPartnerships, bestScrambles, bestWinPct, careerWins, perfectWeekends, topWithTies } from "./record-book";
+import { aces, bestPartnerships, bestScrambles, bestWinPct, careerWins, mostTitles, perfectWeekends, topWithTies } from "./record-book";
 
 let n = 0;
 const row = (kind: string, extra: Partial<HistoricResult>): HistoricResult => ({
@@ -68,6 +68,25 @@ describe("record book", () => {
   it("lists hole-in-one awards", () => {
     const d = data([], [{ id: "x", golfer_id: "a", year: 2024, kind: "hole_in_one", note: "Eagle's Landing #5 (Saturday)" }]);
     expect(aces(d).map((a) => a.golfer_id)).toEqual(["a"]);
+  });
+
+  it("counts titles from champion team rosters, top 3 plus ties", () => {
+    const trip = (id: string, year: number, champ: string) => ({ id, year, champion_team_name: champ }) as ClubData["trips"][number];
+    const team = (id: string, trip_id: string, name: string) => ({ id, trip_id, name }) as ClubData["teams"][number];
+    const m = (team_id: string, golfer_id: string) => ({ team_id, golfer_id }) as ClubData["members"][number];
+    const d: ClubData = {
+      ...data([]),
+      trips: [trip("t1", 2022, "X"), trip("t2", 2023, "Y"), trip("t3", 2024, "Z")],
+      teams: [team("x", "t1", "X"), team("x2", "t1", "Other"), team("y", "t2", "Y"), team("z", "t3", "Z")],
+      members: [m("x", "a"), m("y", "a"), m("z", "a"), m("x", "b"), m("y", "b"), m("y", "c"), m("z", "d"), m("x2", "c")],
+    };
+    const top = mostTitles(d);
+    expect(top.map((e) => [e.golferId, e.years])).toEqual([
+      ["a", [2022, 2023, 2024]],
+      ["b", [2022, 2023]],
+      ["c", [2023]],
+      ["d", [2024]],
+    ]);
   });
 
   it("topWithTies keeps everyone tied with the last place", () => {

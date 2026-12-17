@@ -47,7 +47,7 @@ export function AdminPage({ title, children }: { title: string; children: React.
     <div>
       <header className="pt-safe bg-navy text-cream">
         <div className="flex items-center gap-2 px-4 pt-5 pb-4">
-          <Link href={title === "Admin" ? "/club" : "/admin"} aria-label="Back" className="-ml-1 p-1">
+          <Link href={title === "Admin" ? "/club/account" : "/admin"} aria-label="Back" className="-ml-1 p-1">
             <ChevronLeft className="size-6" />
           </Link>
           <h1 className="font-display text-3xl leading-none tracking-wide">{title}</h1>

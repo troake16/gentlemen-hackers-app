@@ -142,3 +142,22 @@ export function bestPartnerships(d: ClubData, n = 3) {
 export function aces(d: ClubData) {
   return d.awards.filter((a) => a.kind === "hole_in_one").sort((a, b) => a.year - b.year);
 }
+
+export interface TitleEntry {
+  golferId: string;
+  years: number[];
+}
+
+/** Championships per golfer: years they were on the winning team (same count as their profile). */
+export function mostTitles(d: ClubData, n = 3): TitleEntry[] {
+  const sorted = d.golfers
+    .map((g) => ({
+      golferId: g.id,
+      years: golferHistory(d, g.id)
+        .trophies.filter((t) => t.kind === "champion")
+        .map((t) => t.year),
+    }))
+    .filter((e) => e.years.length > 0)
+    .sort((a, b) => b.years.length - a.years.length || a.years[0] - b.years[0]);
+  return topWithTies(sorted, n, (a, b) => a.years.length === b.years.length);
+}
