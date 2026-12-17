@@ -5,7 +5,7 @@ import Image from "next/image";
 import { ImageUp, Plus, Shield, Trash2 } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
 import { golferName, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
-import { publicUrl } from "@/lib/storage";
+import { teamLogoUrl } from "@/lib/storage";
 import { getSupabase } from "@/lib/supabase/client";
 
 const PALETTE = ["#1b2a5c", "#b3202a", "#2f7d4a", "#c9a14a", "#3f9c8f", "#6b3fa0", "#e07a1f", "#141414"];
@@ -140,7 +140,7 @@ function TeamCard({
 }) {
   const [name, setName] = useState(team.name);
   const [uploading, setUploading] = useState(false);
-  const logo = publicUrl("logos", team.logo_path, version || undefined);
+  const logo = teamLogoUrl(team.logo_path, version || undefined);
 
   async function upload(file: File) {
     setUploading(true);
@@ -157,7 +157,7 @@ function TeamCard({
       <div className="flex items-center gap-3">
         <label className="relative flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-parchment">
           {logo ? (
-            <Image src={logo} alt={`${team.name} crest`} fill sizes="64px" className="object-cover" unoptimized />
+            <Image src={logo} alt={`${team.name} crest`} fill sizes="64px" className="object-contain" unoptimized />
           ) : (
             <Shield className="size-7" style={{ color: team.color }} />
           )}

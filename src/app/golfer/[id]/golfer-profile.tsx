@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, ExternalLink, Loader2, Medal, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { TeamLogo } from "@/components/team-logo";
 import { golferName } from "@/lib/db";
 import { FOUNDING_YEAR, originalSix } from "@/lib/founding";
 import { golferHistory, recPoints, recText, useClubData, type Rec } from "@/lib/history";
@@ -135,7 +136,7 @@ export function GolferProfile() {
               {h.years.map((y) => (
                 <li key={y.year} className="flex items-center gap-3 px-4 py-2">
                   <span className="font-display text-xl text-navy">{y.year}</span>
-                  <span className="size-2.5 rounded-full" style={{ background: y.team?.color }} />
+                  <TeamLogo team={y.team} size={28} width={44} />
                   <span className="flex-1">{y.team?.name}</span>
                   {h.trophies.some((t) => t.year === y.year && t.kind === "champion") && <Trophy className="size-4 text-gold" />}
                 </li>
