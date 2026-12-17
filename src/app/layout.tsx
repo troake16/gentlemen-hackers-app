@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${inter.variable} ${bebas.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-          <main className="flex-1 pb-24">{children}</main>
+          <main className="min-w-0 flex-1 overflow-x-clip pb-24">{children}</main>
           <Suspense>
             <BottomNav />
           </Suspense>

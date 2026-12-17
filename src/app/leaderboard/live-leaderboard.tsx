@@ -120,9 +120,9 @@ export function LiveLeaderboard() {
                     <span style={{ color: a?.color }}>●</span> {nm(match.sideA.golferIds)} <span className="text-ink/40">vs</span>{" "}
                     <span style={{ color: b?.color }}>●</span> {nm(match.sideB.golferIds)}
                   </p>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                     <HoleStrip holes={result.holes} colorA={a?.color ?? "#999"} colorB={b?.color ?? "#999"} />
-                    <span className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold text-cream" style={{ background: leader?.t?.color ?? "#6b7280" }}>
+                    <span className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream" style={{ background: leader?.t?.color ?? "#6b7280" }}>
                       {leader ? `${leader.n} ` : ""}
                       {result.status}
                     </span>
