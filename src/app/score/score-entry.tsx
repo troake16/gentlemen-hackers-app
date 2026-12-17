@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, CloudOff, Eraser, Info, LayoutList, Loader2, Lock, Minus, Plus, SquarePen } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
+import { PageHeader } from "@/components/page-header";
 import { golferName, ROUND_DAYS, shortName, type Group, type Round } from "@/lib/db";
 import { postScoreUpdates } from "@/lib/auto-posts";
 import { parFor, scoreBook, toMiniMatch, useTournament, type Tournament } from "@/lib/live";
@@ -75,7 +76,9 @@ function subjectsFor(t: Tournament, round: Round, group: Group, hole: number): S
 }
 
 /** On Sunday, show the rows as the matches being played on these holes ("Roake v Brash"). */
-function sectionsFor(t: Tournament, round: Round, group: Group, hole: number, subjects: Subject[]): { title: string | null; subjects: Subject[] }[] {
+type MatchRow = Tournament["matches"][number];
+
+function sectionsFor(t: Tournament, round: Round, group: Group, hole: number, subjects: Subject[]): { title: string | null; match?: MatchRow; subjects: Subject[] }[] {
   if (round.format !== "singles_rotation") return [{ title: null, subjects }];
   const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   const matches = t.matches.filter((m) => m.group_id === group.id && m.segment === segmentOf(hole));
@@ -84,11 +87,13 @@ function sectionsFor(t: Tournament, round: Round, group: Group, hole: number, su
   const sections = matches.map((m) => {
     const ids = [...m.side_a, ...m.side_b];
     ids.forEach((id) => used.add(id));
-    return { title: `${m.side_a.map(last).join(" & ")} v ${m.side_b.map(last).join(" & ")}`, subjects: ids.map((id) => subjects.find((s) => s.key === id)).filter((s): s is Subject => !!s) };
+    return { title: `${m.side_a.map(last).join(" & ")} v ${m.side_b.map(last).join(" & ")}`, match: m, subjects: ids.map((id) => subjects.find((s) => s.key === id)).filter((s): s is Subject => !!s) };
   });
   const rest = subjects.filter((s) => !used.has(s.key));
   return rest.length ? [...sections, { title: "Not in a match on these holes", subjects: rest }] : sections;
 }
+
+const Header = () => <PageHeader title="Enter Scores" subtitle="Gross strokes, hole by hole" />;
 
 export function ScoreEntry() {
   const me = useMe();
@@ -114,21 +119,33 @@ export function ScoreEntry() {
 
   if (t === undefined || me === undefined) {
     return (
-      <p className="flex justify-center py-10 text-ink/50">
-        <Loader2 className="size-6 animate-spin" />
-      </p>
+      <>
+        <Header />
+        <p className="flex justify-center py-10 text-ink/50">
+          <Loader2 className="size-6 animate-spin" />
+        </p>
+      </>
     );
   }
-  if (!t) return <p className="px-5 py-8 text-center text-ink/70">No active trip.</p>;
+  if (!t)
+    return (
+      <>
+        <Header />
+        <p className="px-5 py-8 text-center text-ink/70">No active trip.</p>
+      </>
+    );
 
   if (me?.golfer?.role === "spectator") {
     return (
+      <>
+      <Header />
       <div className="px-5 py-8 text-center text-ink/70">
         <p>Scoring is for the players. You can follow every match live on the leaderboard.</p>
         <Link href="/leaderboard" className="mt-4 inline-flex items-center gap-1 rounded-xl bg-navy px-4 py-3 font-semibold text-cream">
           Live leaderboard <ChevronRight className="size-5" />
         </Link>
       </div>
+      </>
     );
   }
 
@@ -143,10 +160,9 @@ export function ScoreEntry() {
   if (group) {
     const round = t.rounds.find((r) => r.id === group.round_id)!;
     return (
-      <>
-        {offline}
-        <GroupScorer
+      <GroupScorer
           key={group.id}
+          banner={offline}
           t={t}
           round={round}
           group={group}
@@ -157,11 +173,12 @@ export function ScoreEntry() {
           onLocalSave={(rows) => setT((prev) => (prev ? mergeScores(prev, rows) : prev))}
           onLocalClear={(h) => setT((prev) => (prev ? { ...prev, scores: prev.scores.filter((s) => !(s.group_id === group.id && s.hole === h)) } : prev))}
         />
-      </>
     );
   }
 
   return (
+    <>
+    <Header />
     <div className="space-y-4 px-4 py-5">
       {offline}
       {myGroups.length === 0 && <p className="text-center text-ink/70">You&apos;re not in a group yet. Tee times show up here once the admin sets them.</p>}
@@ -203,6 +220,7 @@ export function ScoreEntry() {
         );
       })}
     </div>
+    </>
   );
 }
 
@@ -219,6 +237,7 @@ function GroupScorer({
   t,
   round,
   group,
+  banner,
   onBack,
   onLocalSave,
   onLocalClear,
@@ -226,6 +245,7 @@ function GroupScorer({
   t: Tournament;
   round: Round;
   group: Group;
+  banner: ReactNode;
   onBack: () => void;
   onLocalSave: (rows: ScoreWrite[]) => void;
   onLocalClear: (hole: number) => void;
@@ -368,22 +388,44 @@ function GroupScorer({
 
   return (
     <div className="pb-4">
-      {/* Full-width bar: easy to hit, always shows where you are. */}
-      <div className="flex h-14 items-center gap-1 border-b border-navy/10 bg-white px-2">
-        <button onClick={onBack} className="flex h-12 items-center gap-1 rounded-lg px-2 font-semibold text-navy">
-          <ChevronLeft className="size-5" /> Groups
-        </button>
-        <p className="min-w-0 flex-1 truncate text-center font-semibold text-ink/80">{group.name}</p>
-        <button
-          onClick={() => (view === "hole" ? (dirty ? setPendingNav(-1) : setView("card")) : setView("hole"))}
-          className="flex h-12 items-center gap-1 rounded-lg px-3 font-semibold text-navy"
-        >
-          {view === "hole" ? <LayoutList className="size-5" /> : <SquarePen className="size-5" />}
-          {view === "hole" ? "Card" : "Score"}
-        </button>
-      </div>
+      {/* Compact header: group bar + hole picker in one navy block, so every score input fits on an iPhone without scrolling. */}
+      <header className="pt-safe bg-navy text-cream">
+        <div className="flex h-11 items-center gap-1 px-1">
+          <button onClick={onBack} className="flex h-11 items-center gap-0.5 rounded-lg px-2 font-semibold">
+            <ChevronLeft className="size-5" /> Groups
+          </button>
+          <p className="min-w-0 flex-1 truncate text-center font-semibold text-cream/85">{group.name}</p>
+          <button
+            onClick={() => (view === "hole" ? (dirty ? setPendingNav(-1) : setView("card")) : setView("hole"))}
+            className="flex h-11 items-center gap-1 rounded-lg px-3 font-semibold"
+          >
+            {view === "hole" ? <LayoutList className="size-5" /> : <SquarePen className="size-5" />}
+            {view === "hole" ? "Card" : "Score"}
+          </button>
+        </div>
+        {view === "hole" && (
+          <div className="flex h-14 items-center justify-between px-1 pb-1">
+            <button onClick={() => go(Math.max(1, hole - 1))} disabled={hole === 1} className="flex size-12 items-center justify-center disabled:opacity-30" aria-label="Previous hole">
+              <ChevronLeft className="size-8" />
+            </button>
+            <div className="flex min-w-0 items-baseline gap-2.5">
+              <p className="font-display text-4xl leading-none">Hole {hole}</p>
+              <p className="truncate text-sm text-cream/85">
+                Par {holePar}
+                {format && format !== "team_scramble" && ` · ${FORMAT_LABEL[format]}`}
+              </p>
+            </div>
+            <button onClick={() => go(Math.min(18, hole + 1))} disabled={hole === 18} className="flex size-12 items-center justify-center disabled:opacity-30" aria-label="Next hole">
+              <ChevronRight className="size-8" />
+            </button>
+          </div>
+        )}
+        <div className="h-1 bg-crimson" />
+      </header>
 
-      <div className="px-4 pt-3">
+      {banner}
+
+      <div className="px-4 pt-2">
         {round.locked && (
           <p className="mb-3 flex items-center gap-2 rounded-lg bg-parchment px-3 py-2 text-sm font-medium text-navy">
             <Lock className="size-4" /> This round is locked. Scores are final.
@@ -404,30 +446,16 @@ function GroupScorer({
           <CardView par={par} subjectsAt={subjectsAt} savedAt={savedAt} queuedHoles={queuedHoles} onPick={moveTo} />
         ) : (
           <>
-            <div className="flex items-center justify-between rounded-xl bg-navy px-1 py-2 text-cream">
-              <button onClick={() => go(Math.max(1, hole - 1))} disabled={hole === 1} className="flex size-14 items-center justify-center disabled:opacity-30" aria-label="Previous hole">
-                <ChevronLeft className="size-8" />
-              </button>
-              <div className="text-center">
-                <p className="font-display text-5xl leading-none">Hole {hole}</p>
-                <p className="text-sm text-cream/85">
-                  Par {holePar}
-                  {format && format !== "team_scramble" && ` · ${FORMAT_LABEL[format]}`}
-                </p>
-              </div>
-              <button onClick={() => go(Math.min(18, hole + 1))} disabled={hole === 18} className="flex size-14 items-center justify-center disabled:opacity-30" aria-label="Next hole">
-                <ChevronRight className="size-8" />
-              </button>
-            </div>
-
             <HoleGrid hole={hole} done={holeDone} partial={(h) => rows.some((r) => r.hole === h)} queuedHoles={queuedHoles} onPick={go} />
 
-            <MatchStrip t={t} round={round} group={group} hole={hole} book={book} par={par} />
+            {/* Sunday's match status rides on the section titles above each pair of players instead. */}
+            {round.format !== "singles_rotation" && <MatchStrip t={t} round={round} group={group} hole={hole} book={book} par={par} />}
 
-            {format && (
-              <button onClick={() => setShowHint((x) => !x)} className="mt-3 flex w-full items-start gap-2 rounded-lg bg-parchment px-3 py-2 text-left text-sm text-ink">
+            {/* One line until tapped; Sunday's section titles already say who plays whom. */}
+            {format && format !== "singles" && (
+              <button onClick={() => setShowHint((x) => !x)} className="mt-2 flex w-full items-start gap-2 rounded-lg bg-parchment px-3 py-1.5 text-left text-sm text-ink">
                 <Info className="mt-0.5 size-4 shrink-0 text-navy" />
-                <span>
+                <span className={showHint ? "" : "line-clamp-1"}>
                   {FORMAT_HINT[format]}
                   {showHint && format === "modified_alt_shot" && " Example: A's drive is picked, so B hits the 2nd shot, A the 3rd, and so on."}
                   {showHint && format === "four_ball" && " Example: you make 5 and your partner makes 4, enter 4."}
@@ -460,10 +488,15 @@ function GroupScorer({
               </div>
             )}
 
-            <div className="mt-3 space-y-3">
+            <div className="mt-2 space-y-2">
               {sections.map((sec, i) => (
-                <div key={sec.title ?? i} className="space-y-2">
-                  {sec.title && <p className="text-sm font-semibold tracking-wide text-navy uppercase">{sec.title}</p>}
+                <div key={sec.title ?? i} className="space-y-1.5">
+                  {sec.title && (
+                    <p className="flex items-baseline gap-2 text-xs font-semibold tracking-wide text-navy uppercase">
+                      <span className="min-w-0 flex-1 truncate">{sec.title}</span>
+                      {sec.match && <span className="shrink-0 tracking-normal text-crimson normal-case">{matchStatus(t, sec.match, book).text}</span>}
+                    </p>
+                  )}
                   {sec.subjects.map((s) => (
                     <ScoreRow
                       key={s.key}
@@ -483,7 +516,7 @@ function GroupScorer({
               <button
                 onClick={() => (dirty || hole === 18 ? save() : go(Math.min(18, hole + 1)))}
                 disabled={busy || missing > 0 || (!dirty && hole === 18)}
-                className="mt-4 flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-crimson text-lg font-semibold text-cream disabled:bg-ink/25 disabled:text-ink/70"
+                className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-crimson text-lg font-semibold text-cream disabled:bg-ink/25 disabled:text-ink/70"
               >
                 {busy && <Loader2 className="size-5 animate-spin" />}
                 {missing > 0
@@ -508,6 +541,9 @@ function GroupScorer({
             )}
             {subjects.length === 0 && <p className="mt-4 text-center text-sm text-ink/70">This group isn&apos;t set up yet. Ask the admin to finish the matchups.</p>}
             <p className="mt-3 text-center text-sm text-ink/60">Anyone in the group can score for everyone.</p>
+            <div className="mt-2">
+              <HoleLegend />
+            </div>
           </>
         )}
 
@@ -560,7 +596,7 @@ function GroupScorer({
   );
 }
 
-/** Two rows of nine, big enough to hit with a glove on. Colors show what's saved. */
+/** One scrollable row of 18, kept centered on the current hole. Colors show what's saved. */
 function HoleGrid({
   hole,
   done,
@@ -574,16 +610,23 @@ function HoleGrid({
   queuedHoles: Set<number>;
   onPick: (h: number) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current;
+    const btn = el?.querySelector<HTMLElement>(`[data-hole="${hole}"]`);
+    if (el && btn) el.scrollTo({ left: btn.offsetLeft - el.clientWidth / 2 + btn.offsetWidth / 2, behavior: "smooth" });
+  }, [hole]);
   return (
-    <div className="mt-2 grid grid-cols-9 gap-1">
+    <div ref={strip} className="-mx-4 flex gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none]">
       {HOLES.map((h) => {
         const state = queuedHoles.has(h) ? "queued" : done(h) ? "done" : partial(h) ? "partial" : "empty";
         return (
           <button
             key={h}
+            data-hole={h}
             onClick={() => onPick(h)}
             aria-label={`Hole ${h}${state === "done" ? ", saved" : state === "queued" ? ", waiting for signal" : ""}`}
-            className={`relative flex h-11 items-center justify-center rounded-lg text-base font-bold ${
+            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-base font-bold ${
               h === hole ? "ring-3 ring-crimson ring-offset-1" : ""
             } ${
               state === "done"
@@ -599,21 +642,27 @@ function HoleGrid({
           </button>
         );
       })}
-      <p className="col-span-9 mt-1 flex flex-wrap gap-x-3 text-xs text-ink/70">
-        <span className="flex items-center gap-1">
-          <span className="size-3 rounded-sm bg-navy" /> Saved
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="size-3 rounded-sm bg-gold" /> Waiting for signal
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="size-3 rounded-sm border border-navy/30 bg-white" /> Not scored
-        </span>
-      </p>
     </div>
   );
 }
 
+function HoleLegend() {
+  return (
+    <p className="flex flex-wrap justify-center gap-x-3 text-xs text-ink/70">
+      <span className="flex items-center gap-1">
+        <span className="size-3 rounded-sm bg-navy" /> Saved
+      </span>
+      <span className="flex items-center gap-1">
+        <span className="size-3 rounded-sm bg-gold" /> Waiting for signal
+      </span>
+      <span className="flex items-center gap-1">
+        <span className="size-3 rounded-sm border border-navy/30 bg-white" /> Not scored
+      </span>
+    </p>
+  );
+}
+
+/** Two lines per player or pair: name, state and score on top, tap targets below. */
 function ScoreRow({
   subject,
   par,
@@ -631,35 +680,34 @@ function ScoreRow({
 }) {
   const chips = [par - 1, par, par + 1, par + 2].filter((n) => n >= 1);
   const diff = value === null ? null : value - par;
+  const offChips = value !== null && !chips.includes(value);
   return (
     <div
-      className={`rounded-xl bg-white p-3 shadow-sm ${
-        state === "draft" ? "border-2 border-crimson" : state === "empty" ? "border-2 border-dashed border-navy/30" : "border border-navy/15"
+      className={`rounded-xl bg-white px-2.5 py-2 shadow-sm ${
+        state === "draft" ? "border-2 border-crimson" : state === "empty" ? "border-2 border-dashed border-navy/30" : "border-2 border-navy/15"
       }`}
     >
-      <div className="flex items-center gap-3">
-        <span className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: subject.color }} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold">{subject.label}</p>
-          <p className={`text-sm font-medium ${state === "draft" ? "text-crimson" : state === "empty" ? "text-ink/60" : "text-emerald-700"}`}>
-            {state === "empty" ? "Tap a score" : state === "draft" ? "Not saved yet" : state === "queued" ? "Saved on phone" : "✓ Saved"}
-          </p>
-        </div>
-        <div className="w-16 text-center">
-          <p className="font-display text-5xl leading-none text-ink">{value ?? "–"}</p>
-          <p className="text-sm font-semibold text-ink/70">{diff === null ? "" : scoreName(diff)}</p>
-        </div>
+      <div className="flex h-6 items-center gap-2">
+        <span className="h-5 w-1.5 shrink-0 rounded-full" style={{ background: subject.color }} />
+        <p className="min-w-0 flex-1 truncate text-base font-semibold">{subject.label}</p>
+        <p className={`shrink-0 text-xs font-medium ${state === "draft" ? "text-crimson" : state === "empty" ? "text-ink/60" : "text-emerald-700"}`}>
+          {state === "empty" ? "Tap a score" : state === "draft" ? "Not saved" : state === "queued" ? "On phone" : "✓ Saved"}
+        </p>
+        <p className="w-14 shrink-0 text-right leading-none">
+          <span className="font-display text-3xl text-ink">{value ?? "–"}</span>
+          {offChips && diff !== null && <span className="block text-[11px] font-semibold text-ink/70">{scoreName(diff)}</span>}
+        </p>
       </div>
       {!locked && (
-        <div className="mt-2 grid grid-cols-6 gap-1.5">
-          <button onClick={() => onSet((value ?? par) - 1)} className="flex h-14 items-center justify-center rounded-lg bg-parchment text-navy" aria-label="One fewer">
+        <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+          <button onClick={() => onSet((value ?? par) - 1)} className="flex h-12 items-center justify-center rounded-lg bg-parchment text-navy" aria-label="One fewer">
             <Minus className="size-6" />
           </button>
           {chips.map((n) => (
             <button
               key={n}
               onClick={() => onSet(n)}
-              className={`flex h-14 flex-col items-center justify-center rounded-lg leading-none ${value === n ? "bg-navy text-cream" : "border border-navy/20 bg-white text-navy"}`}
+              className={`flex h-12 flex-col items-center justify-center rounded-lg leading-none ${value === n ? "bg-navy text-cream" : "border border-navy/20 bg-white text-navy"}`}
             >
               <span className="text-xl font-bold">{n}</span>
               <span className={`mt-0.5 text-[11px] font-medium ${value === n ? "text-cream/85" : "text-ink/60"}`}>{CHIP_NAME[n - par]}</span>
@@ -668,7 +716,7 @@ function ScoreRow({
           {Array.from({ length: 4 - chips.length }, (_, i) => (
             <span key={`pad${i}`} />
           ))}
-          <button onClick={() => onSet((value ?? par) + 1)} className="flex h-14 items-center justify-center rounded-lg bg-parchment text-navy" aria-label="One more">
+          <button onClick={() => onSet((value ?? par) + 1)} className="flex h-12 items-center justify-center rounded-lg bg-parchment text-navy" aria-label="One more">
             <Plus className="size-6" />
           </button>
         </div>
@@ -677,7 +725,22 @@ function ScoreRow({
   );
 }
 
-/** "Holes 7-12 Four-Ball: Roake & Martin 1 UP thru 2" for the match(es) on these holes. */
+/** Live status of one mini-match, naming the side that leads ("Roake 2 UP thru 4"). */
+function matchStatus(t: Tournament, m: MatchRow, book: ReturnType<typeof scoreBook>) {
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
+  const mm = toMiniMatch(m);
+  const r = scoreMiniMatch(mm, resolveSideCards(mm, book));
+  const leader = r.margin > 0 ? m.side_a : r.margin < 0 ? m.side_b : null;
+  const leadTeam = r.margin > 0 ? m.team_a_id : r.margin < 0 ? m.team_b_id : null;
+  return {
+    leadSide: r.margin > 0 ? "a" : r.margin < 0 ? "b" : null,
+    color: leadTeam ? (t.teams.find((x) => x.id === leadTeam)?.color ?? "#999") : "#999",
+    text: r.state === "not_started" ? "Not started" : leader ? `${leader.map(last).join(" & ")} ${r.status.replace(/^Won /, "won ")}` : r.status,
+    short: r.state === "not_started" ? "Not started" : r.status.replace(/^Won /, "won "),
+  };
+}
+
+/** One line per match on these holes: "Roake & Martin v Brash & Kane · 1 UP thru 2", leader in bold. */
 function MatchStrip({ t, round, group, hole, book, par }: { t: Tournament; round: Round; group: Group; hole: number; book: ReturnType<typeof scoreBook>; par: number[] }) {
   const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   if (round.format === "team_scramble") {
@@ -687,37 +750,29 @@ function MatchStrip({ t, round, group, hole, book, par }: { t: Tournament; round
     if (!played.length) return null;
     const toPar = played.reduce((a, b) => a + b, 0);
     return (
-      <div className="mt-3 rounded-xl bg-white px-3 py-2 shadow-sm">
-        <p className="text-sm text-ink/70">Your team</p>
-        <p className="text-lg font-bold text-navy">
+      <p className="mt-1 flex items-baseline justify-between rounded-xl bg-white px-3 py-2 shadow-sm">
+        <span className="text-sm text-ink/70">Your team</span>
+        <span className="font-bold text-navy">
           {toPar === 0 ? "Even" : toPar > 0 ? `+${toPar}` : toPar} thru {played.length}
-        </p>
-      </div>
+        </span>
+      </p>
     );
   }
   const seg = segmentOf(hole);
   const live = t.matches.filter((m) => m.group_id === group.id && m.segment === seg);
   if (!live.length) return null;
   return (
-    <div className="mt-3 rounded-xl bg-white px-3 py-2 shadow-sm">
-      <p className="text-xs font-semibold tracking-wider text-crimson uppercase">
-        Holes {(seg - 1) * 6 + 1}–{seg * 6} · {FORMAT_LABEL[live[0].format]}
-      </p>
+    <div className="mt-1 rounded-xl bg-white px-3 py-1.5 shadow-sm">
       {live.map((m) => {
-        const mm = toMiniMatch(m);
-        const r = scoreMiniMatch(mm, resolveSideCards(mm, book));
-        const lead = r.margin > 0 ? m.team_a_id : r.margin < 0 ? m.team_b_id : null;
-        const leader = r.margin > 0 ? m.side_a : r.margin < 0 ? m.side_b : null;
-        const color = lead ? (t.teams.find((x) => x.id === lead)?.color ?? "#999") : "#999";
+        const st = matchStatus(t, m, book);
         return (
-          <p key={m.id} className="mt-1 flex flex-wrap items-center gap-x-2 text-base">
-            <span className="size-3 shrink-0 rounded-full" style={{ background: color }} />
-            <span className="min-w-0">
-              {m.side_a.map(last).join(" & ")} <span className="text-ink/50">v</span> {m.side_b.map(last).join(" & ")}
+          <p key={m.id} className="flex items-center gap-2 py-0.5 text-sm">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: st.color }} />
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className={st.leadSide === "a" ? "font-bold" : ""}>{m.side_a.map(last).join(" & ")}</span> <span className="text-ink/50">v</span>{" "}
+              <span className={st.leadSide === "b" ? "font-bold" : ""}>{m.side_b.map(last).join(" & ")}</span>
             </span>
-            <span className="ml-auto font-bold text-navy">
-              {r.state === "not_started" ? "Not started" : leader ? `${leader.map(last).join(" & ")} ${r.status.replace(/^Won /, "won ")}` : r.status}
-            </span>
+            <span className="shrink-0 font-bold text-navy">{st.short}</span>
           </p>
         );
       })}
