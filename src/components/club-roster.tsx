@@ -5,7 +5,7 @@ import { Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { golferHistory, useClubData } from "@/lib/history";
 
-/** Active trip's teams with their golfers, then every member of the club. */
+/** Active trip's teams with their golfers, then every member of the club, most trips first. */
 export function ClubRoster() {
   const d = useClubData();
   if (!d) return null;
@@ -27,7 +27,13 @@ export function ClubRoster() {
       return { g, since, trips, titles };
     })
     .filter((x) => x.since !== null)
-    .sort((a, b) => a.g.last_name.localeCompare(b.g.last_name) || a.g.first_name.localeCompare(b.g.first_name));
+    .sort(
+      (a, b) =>
+        b.trips - a.trips ||
+        b.titles - a.titles ||
+        a.g.last_name.localeCompare(b.g.last_name) ||
+        a.g.first_name.localeCompare(b.g.first_name),
+    );
 
   return (
     <>
