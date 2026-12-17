@@ -76,7 +76,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
     }
   }
 
-  // Mini-matches on these holes: clinched early, finished, comebacks.
+  // Mini-matches on these holes: clinched early, or finished (comebacks and halves). One result post per match.
   for (const m of t.matches.filter((x) => x.group_id === groupId && x.segment === Math.ceil(hole / 6))) {
     const mm = toMiniMatch(m);
     const r = scoreMiniMatch(mm, resolveSideCards(mm, book));
@@ -94,7 +94,8 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
         body: `🔒 ${w} clinch${verb(w) ? "es" : ""} ${holesLabel(m.segment)} against ${l}, ${Math.abs(r.margin)} UP with ${6 - r.holesPlayed} to play. Point to ${team(winA ? m.team_a_id : m.team_b_id)}.`,
       });
     }
-    if (r.state === "final" && hole === m.segment * 6) {
+    // A match clinched before its last hole already had its 🔒 post; don't announce the win again.
+    if (r.state === "final" && hole === m.segment * 6 && !(r.margin !== 0 && was.decided)) {
       if (r.margin === 0) {
         out.push({ ref: `match:${m.id}:final`, body: `🤝 ${a} and ${b} halve ${holesLabel(m.segment)} (${FORMAT_LABEL[m.format]}). Half a point each for ${team(m.team_a_id)} and ${team(m.team_b_id)}.` });
       } else {

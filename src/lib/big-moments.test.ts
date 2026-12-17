@@ -49,6 +49,16 @@ describe("bigMoments", () => {
     expect(bigMoments(next.before, next.after, round, match.group_id, 5).some((p) => p.ref.endsWith(":clinched"))).toBe(false);
   });
 
+  it("skips the win post after an early clinch", () => {
+    const { before, after, round, match } = sunday([3, 3, 2, 4, 4, 4], [4, 4, 3, 5, 4, 4], 6); // clinched thru 4, won 4 UP
+    expect(bigMoments(before, after, round, match.group_id, 6).some((p) => p.ref.startsWith(`match:${match.id}:`))).toBe(false);
+  });
+
+  it("still posts the win when a match is decided on its last hole", () => {
+    const { before, after, round, match } = sunday([3, 4, 3, 5, 4, 4], [4, 4, 3, 5, 4, 4], 6); // 1 UP, decided on 6
+    expect(bigMoments(before, after, round, match.group_id, 6).find((p) => p.ref === `match:${match.id}:final`)?.body).toMatch(/win.* 1 UP/);
+  });
+
   it("flags individual birdies but not routine team birdies", () => {
     const { before, after, round, match } = sunday([3, 4, 3, 5, 4, 4], [4, 4, 3, 5, 4, 4], 1);
     expect(bigMoments(before, after, round, match.group_id, 1).filter((p) => p.body.startsWith("🐦"))).toHaveLength(1);
