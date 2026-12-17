@@ -17,9 +17,8 @@ export function TripArchive() {
 
   return (
     <section className="px-4 py-5">
-      <h2 className="font-display text-2xl tracking-wide text-navy">Trip Archive</h2>
-      {d && past.length === 0 && <p className="mt-2 text-sm text-ink/50">No past trips yet.</p>}
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      {d && past.length === 0 && <p className="text-sm text-ink/50">No past trips yet.</p>}
+      <div className="grid grid-cols-2 gap-3">
         {past.map((t) => (
           <Link key={t.id} href={`/club/${t.year}`} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
             <Image src={tripLogo(t.year)} alt={`${t.year} trip logo`} width={320} height={320} className="aspect-square w-full bg-parchment object-contain p-2" />

@@ -46,8 +46,8 @@ export function TripResults() {
     <div>
       <header className="pt-safe bg-navy text-cream">
         <div className="px-4 pt-4">
-          <Link href="/club" className="flex items-center gap-1 text-sm text-cream/70">
-            <ChevronLeft className="size-4" /> The Club
+          <Link href="/club/archive" className="flex items-center gap-1 text-sm text-cream/70">
+            <ChevronLeft className="size-4" /> Trip Archive
           </Link>
         </div>
         <div className="flex items-center gap-4 px-5 pt-3 pb-5">

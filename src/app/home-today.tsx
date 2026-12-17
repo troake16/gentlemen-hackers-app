@@ -316,7 +316,7 @@ function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
         <Link href="/wall" className="flex h-12 items-center justify-between rounded-xl bg-navy px-4 font-semibold text-cream">
           Relive it in the Clubhouse <ChevronRight className="size-5" />
         </Link>
-        <Link href="/club" className="flex h-12 items-center justify-between rounded-xl border border-navy/20 bg-white px-4 font-semibold text-navy">
+        <Link href="/club/archive" className="flex h-12 items-center justify-between rounded-xl border border-navy/20 bg-white px-4 font-semibold text-navy">
           Trophy room and past years <ChevronRight className="size-5" />
         </Link>
       </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BookOpen } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { golferName } from "@/lib/db";
 import { recText, useClubData, type ClubData } from "@/lib/history";
 import {
@@ -11,6 +11,7 @@ import {
   bestScrambles,
   bestWinPct,
   careerWins,
+  mostTitles,
   PARTNERSHIP_MIN_MATCHES,
   perfectWeekends,
   WIN_PCT_MIN_MATCHES,
@@ -70,6 +71,8 @@ export function RecordBook() {
   const pcts = bestWinPct(d);
   const pairs = bestPartnerships(d);
   const holeInOnes = aces(d);
+  const titles = mostTitles(d);
+  const titleRanks = ranks(titles, (t) => t.years.length);
 
   const scrRanks = ranks(scrambles, (s) => s.toPar);
   const winRanks = ranks(wins, (w) => w.rec.w);
@@ -78,10 +81,25 @@ export function RecordBook() {
 
   return (
     <section className="px-4 py-5">
-      <h2 className="flex items-center gap-2 font-display text-2xl tracking-wide text-navy">
-        <BookOpen className="size-5 text-gold" /> Record Book
-      </h2>
-      <div className="mt-3 space-y-3">
+      <div className="space-y-3">
+        <Card title="Most Titles" note="Trips won, as a member of the champion team">
+          {titles.length === 0 && <Empty />}
+          {titles.map((e, i) => (
+            <Row
+              key={e.golferId}
+              rank={titleRanks[i]}
+              stat={
+                <span className="flex items-center gap-1">
+                  <Trophy className="size-3.5 text-gold" /> {e.years.length}
+                </span>
+              }
+            >
+              <Who d={d} id={e.golferId} />
+              <span className="block text-[11px] text-ink/50">{e.years.join(", ")}</span>
+            </Row>
+          ))}
+        </Card>
+
         <Card title="Perfect Weekend Club" note="10 points: a 6-0 sweep plus the Friday scramble win">
           {perfect.length === 0 && <Empty />}
           {perfect.map((e) => (
