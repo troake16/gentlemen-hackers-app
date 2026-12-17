@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, ChevronRight, MapPin, Navigation } from "lucide-react";
+import { CoursePhotos } from "@/components/course-photos";
 import { PageHeader } from "@/components/page-header";
+import { coursePhotos } from "@/lib/storage";
 import { ACTIVE_TRIP } from "@/lib/trip";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { TripSchedule } from "./trip-schedule";
@@ -29,19 +31,20 @@ export default function TripPage() {
         {ACTIVE_TRIP.rounds.map((r) => {
           const m = maps(`${r.course}, MD`);
           return (
-            <div key={r.day} className="rounded-xl border border-navy/10 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold tracking-wider text-crimson uppercase">{r.day}</p>
-              <p className="font-display text-2xl text-navy">{r.course}</p>
-              <p className="text-sm text-ink/60">
-                {r.format} · {r.tees} tees
-              </p>
-              <div className="mt-3 flex gap-2 text-sm font-semibold">
-                <a href={m.apple} className="flex items-center gap-1 rounded-lg bg-navy px-3 py-2 text-cream">
-                  <MapPin className="size-4" /> Apple Maps
-                </a>
-                <a href={m.google} className="flex items-center gap-1 rounded-lg border border-navy px-3 py-2 text-navy">
-                  <Navigation className="size-4" /> Google Maps
-                </a>
+            <div key={r.day} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
+              <CoursePhotos name={r.course} photos={coursePhotos({ name: r.course })} kicker={r.day} />
+              <div className="p-4">
+                <p className="text-sm text-ink/60">
+                  {r.format} · {r.tees} tees
+                </p>
+                <div className="mt-3 flex gap-2 text-sm font-semibold">
+                  <a href={m.apple} className="flex items-center gap-1 rounded-lg bg-navy px-3 py-2 text-cream">
+                    <MapPin className="size-4" /> Apple Maps
+                  </a>
+                  <a href={m.google} className="flex items-center gap-1 rounded-lg border border-navy px-3 py-2 text-navy">
+                    <Navigation className="size-4" /> Google Maps
+                  </a>
+                </div>
               </div>
             </div>
           );

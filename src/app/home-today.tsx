@@ -5,15 +5,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Share, Smartphone, Trophy } from "lucide-react";
 import { ChecklistCard } from "@/components/checklist-card";
+import { CoursePhotos } from "@/components/course-photos";
 import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
 import { PushCard } from "@/components/push-card";
 import { TripHero } from "@/components/trip-hero";
-import { golferName, ROUND_DAYS, shortName, teamLabel, type Group, type Round } from "@/lib/db";
+import { golferName, ROUND_DAYS, shortName, teamLabel, type CoursePhoto, type Group, type Round } from "@/lib/db";
 import { useClubData } from "@/lib/history";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
 import { ACTIVE_TRIP } from "@/lib/trip";
+import { coursePhotos } from "@/lib/storage";
 import { clock, localDay, useNow } from "@/lib/today";
 import { useMe } from "@/lib/use-me";
 
@@ -31,6 +33,38 @@ const maps = (q: string) => ({
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <div className={`rounded-xl border border-navy/10 bg-white p-4 shadow-sm ${className}`}>{children}</div>;
+}
+
+function WeekendCourse({
+  r,
+}: {
+  r: { day: string; date: string | null; format: string; course: string; tees: string | null; blurb: string | null; address: string | null; photos: CoursePhoto[]; teeTime: string | null };
+}) {
+  const when = r.date ? `${r.day} · ${new Date(`${r.date}T12:00:00`).toLocaleDateString([], { month: "long", day: "numeric" })}` : r.day;
+  const m = maps(r.address || `${r.course}, ${ACTIVE_TRIP.name}`);
+  return (
+    <div className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
+      <CoursePhotos name={r.course} photos={r.photos} kicker={when} />
+      <div className="p-4">
+        <p className="flex items-center gap-2 text-base font-semibold text-navy">
+          <Flag className="size-4 shrink-0 text-crimson" />
+          {r.format}
+          {r.tees && <span className="font-normal text-ink/60">· {r.tees} tees</span>}
+        </p>
+        {r.blurb && <p className="mt-1 text-sm text-ink/75">{r.blurb}</p>}
+        <div className="mt-3 flex items-center gap-2 text-sm font-semibold">
+          {r.teeTime && (
+            <span className="flex items-center gap-1 rounded-lg bg-parchment px-3 py-2 text-navy">
+              <Clock className="size-4" /> {clock(r.teeTime)}
+            </span>
+          )}
+          <a href={m.apple} className="flex items-center gap-1 rounded-lg border border-navy/30 px-3 py-2 text-navy">
+            <MapPin className="size-4" /> Directions
+          </a>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -362,9 +396,21 @@ function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | 
         const day = ROUND_DAYS.find((d) => d.day === r.day_number);
         const course = t.courses.find((c) => c.id === r.course_id);
         const tee = t.tees.find((x) => x.id === r.tee_id);
-        return { key: r.id, day: day?.label ?? "", format: day?.blurb ?? "", course: course?.name ?? "Course TBD", tees: tee?.name ?? null };
+        const myGroup = myId ? t.groups.find((g) => g.round_id === r.id && t.players.some((p) => p.group_id === g.id && p.golfer_id === myId)) : undefined;
+        return {
+          key: r.id,
+          day: day?.label ?? "",
+          date: r.play_date,
+          format: day?.blurb ?? "",
+          course: course?.name ?? "Course TBD",
+          tees: tee?.name ?? null,
+          blurb: course?.blurb ?? null,
+          address: course?.address ?? null,
+          photos: coursePhotos(course),
+          teeTime: myGroup?.tee_time ?? null,
+        };
       })
-    : ACTIVE_TRIP.rounds.map((r) => ({ key: r.day, ...r }));
+    : ACTIVE_TRIP.rounds.map((r) => ({ key: r.day, ...r, date: null, blurb: null, address: null, photos: coursePhotos({ name: r.course }), teeTime: null }));
 
   return (
     <div>
@@ -438,19 +484,7 @@ function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | 
         <div className="space-y-2">
           <SectionTitle>The weekend</SectionTitle>
           {rounds.map((r) => (
-            <div key={r.key} className="flex items-center gap-3 rounded-xl border border-navy/10 bg-white p-4 shadow-sm">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-crimson text-cream">
-                <Flag className="size-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold tracking-wider text-crimson uppercase">{r.day}</p>
-                <p className="text-base font-semibold text-navy">{r.format}</p>
-                <p className="truncate text-sm text-ink/75">
-                  {r.course}
-                  {r.tees && ` · ${r.tees} tees`}
-                </p>
-              </div>
-            </div>
+            <WeekendCourse key={r.key} r={r} />
           ))}
           <Link href="/trip" className="flex h-12 items-center justify-between rounded-xl border border-navy/20 bg-white px-4 font-semibold text-navy">
             <span className="flex items-center gap-2">

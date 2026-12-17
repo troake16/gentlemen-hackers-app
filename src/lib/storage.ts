@@ -16,3 +16,23 @@ export function teamLogoUrl(path: string | null, version?: string | number) {
   if (path.startsWith("/")) return path;
   return publicUrl("logos", path, version);
 }
+
+/** URL for a course photo: a site path (/courses/...) or a path in the public `logos` bucket. */
+export function coursePhotoUrl(path: string) {
+  return path.startsWith("/") ? path : publicUrl("logos", path)!;
+}
+
+/** Photos that ship with the app, used until the course-photos migration adds courses.photos. */
+const BUILT_IN_COURSE_PHOTOS: Record<string, { slug: string; n: number; credit: string }> = {
+  "Ocean Pines Golf Club": { slug: "ocean-pines", n: 3, credit: "Ocean Pines Golf Club" },
+  "River Run Golf Club": { slug: "river-run", n: 3, credit: "River Run Golf Club" },
+  "Bear Trap Dunes": { slug: "bear-trap-dunes", n: 2, credit: "Bear Trap Dunes Golf Club" },
+};
+
+/** A course's photos: its own list once the column exists, else the built-in set for that name. */
+export function coursePhotos(course: { name: string; photos?: { path: string; credit: string | null }[] | null } | undefined | null) {
+  if (!course) return [];
+  if (Array.isArray(course.photos)) return course.photos;
+  const b = BUILT_IN_COURSE_PHOTOS[course.name];
+  return b ? Array.from({ length: b.n }, (_, i) => ({ path: `/courses/${b.slug}/${i + 1}.jpg`, credit: b.credit })) : [];
+}
