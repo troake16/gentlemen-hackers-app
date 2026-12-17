@@ -2,7 +2,9 @@
 -- 2016: Team Schwacke beat Team Bordino (the result first recorded as 2017).
 -- 2017: Team Bordino beat Team Arthur. Winner inferred from the 2017 title marks in the club
 --       spreadsheets (CJ Bordino, Roake, Fernandez, Cupples, Schwacke = Team Bordino's roster).
--- 2018: Team Roake beat Team Pinto, rosters filled in. One Team Pinto player still unknown.
+-- 2018: Team Roake beat Team Pinto, rosters filled in.
+-- 2026-12-17 (Tim): Pinto did not go in 2017. Josh Kane played 2017 (not 2018), Joe Falco 2018, and
+--       "Jeff" (last name to come) 2017; all one-time players. Their teams are placeholders until Tim confirms.
 -- Insert/update only.
 begin;
 create function pg_temp.g(n text) returns uuid language sql stable as $$ select id from golfers where first_name || ' ' || last_name = n $$;
@@ -11,6 +13,12 @@ create function pg_temp.tm(y int, n text) returns uuid language sql stable as $$
 
 insert into golfers (first_name, last_name, first_year) select 'Ryan', 'McLaughlin', 2018
   where not exists (select 1 from golfers where first_name = 'Ryan' and last_name = 'McLaughlin');
+insert into golfers (first_name, last_name, first_year) select 'Josh', 'Kane', 2017
+  where not exists (select 1 from golfers where first_name = 'Josh' and last_name = 'Kane');
+insert into golfers (first_name, last_name, first_year) select 'Joe', 'Falco', 2018
+  where not exists (select 1 from golfers where first_name = 'Joe' and last_name = 'Falco');
+insert into golfers (first_name, last_name, first_year) select 'Jeff', '', 2017
+  where not exists (select 1 from golfers where first_name = 'Jeff' and last_name = '');
 
 -- 2016 trip
 insert into trips (year, name, location, champion_team_name, notes)
@@ -32,19 +40,19 @@ update historic_results set team_name = 'Team Arthur' where trip_id = pg_temp.t(
 update teams set name = 'Team Bordino', captain_id = pg_temp.g('CJ Bordino') where trip_id = pg_temp.t(2017) and name = 'Team Schwacke';
 update historic_results set team_name = 'Team Bordino' where trip_id = pg_temp.t(2017) and kind = 'team_finish' and team_name = 'Team Schwacke';
 update trips set champion_team_name = 'Team Bordino',
-  notes = 'Team Bordino beat Team Arthur. Only the result and rosters are known; a few names still to come.'
+  notes = 'Team Bordino beat Team Arthur. Only the result and rosters are known. Josh Kane (Team Arthur) and Jeff, last name to come (Team Bordino), were one-time players; their teams are a placeholder until Tim confirms.'
   where year = 2017;
-update trips set notes = 'Team Roake beat Team Pinto. Only the result and rosters are known; one Team Pinto name still to come.' where year = 2018;
+update trips set notes = 'Team Roake beat Team Pinto. Only the result and rosters are known. Joe Falco (Team Pinto) was a one-time player; his team is a placeholder until Tim confirms.' where year = 2018;
 
 insert into team_members (team_id, golfer_id, trip_id)
 select pg_temp.tm(v.y, v.team), pg_temp.g(v.n), pg_temp.t(v.y)
 from (values
   (2016, 'Team Bordino', 'Matt Bordino'), (2016, 'Team Bordino', 'Tim Roake'), (2016, 'Team Bordino', 'CJ Bordino'), (2016, 'Team Bordino', 'Steve Fernandez'),
   (2016, 'Team Schwacke', 'Matt Schwacke'), (2016, 'Team Schwacke', 'Joe Orlando'), (2016, 'Team Schwacke', 'Pete Arthur'), (2016, 'Team Schwacke', 'Dave Pinto'),
-  (2017, 'Team Bordino', 'CJ Bordino'), (2017, 'Team Bordino', 'Tim Roake'), (2017, 'Team Bordino', 'Steve Fernandez'), (2017, 'Team Bordino', 'Jerry Cupples'), (2017, 'Team Bordino', 'Matt Schwacke'),
-  (2017, 'Team Arthur', 'Pete Arthur'), (2017, 'Team Arthur', 'Joe Orlando'), (2017, 'Team Arthur', 'Dave Pinto'), (2017, 'Team Arthur', 'Pat McManus'), (2017, 'Team Arthur', 'Nick Simkovich'), (2017, 'Team Arthur', 'Joseph Mastrobattista'),
+  (2017, 'Team Bordino', 'CJ Bordino'), (2017, 'Team Bordino', 'Tim Roake'), (2017, 'Team Bordino', 'Steve Fernandez'), (2017, 'Team Bordino', 'Jerry Cupples'), (2017, 'Team Bordino', 'Matt Schwacke'), (2017, 'Team Bordino', 'Jeff '),
+  (2017, 'Team Arthur', 'Pete Arthur'), (2017, 'Team Arthur', 'Joe Orlando'), (2017, 'Team Arthur', 'Josh Kane'), (2017, 'Team Arthur', 'Pat McManus'), (2017, 'Team Arthur', 'Nick Simkovich'), (2017, 'Team Arthur', 'Joseph Mastrobattista'),
   (2018, 'Team Roake', 'Tim Roake'), (2018, 'Team Roake', 'CJ Bordino'), (2018, 'Team Roake', 'Nick Simkovich'), (2018, 'Team Roake', 'Matt Calabria'), (2018, 'Team Roake', 'Steve Fernandez'), (2018, 'Team Roake', 'Ryan McLaughlin'),
-  (2018, 'Team Pinto', 'Dave Pinto'), (2018, 'Team Pinto', 'Pete Arthur'), (2018, 'Team Pinto', 'Joe Orlando'), (2018, 'Team Pinto', 'Pat McManus'), (2018, 'Team Pinto', 'Joseph Mastrobattista')
+  (2018, 'Team Pinto', 'Dave Pinto'), (2018, 'Team Pinto', 'Pete Arthur'), (2018, 'Team Pinto', 'Joe Orlando'), (2018, 'Team Pinto', 'Pat McManus'), (2018, 'Team Pinto', 'Joseph Mastrobattista'), (2018, 'Team Pinto', 'Joe Falco')
 ) v(y, team, n)
 on conflict do nothing;
 
