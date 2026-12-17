@@ -6,14 +6,18 @@ import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { tripLogo } from "@/components/trip-archive";
+import { TripPhotos } from "@/components/trip-photos";
 import { isFoundingTrip } from "@/lib/founding";
 import { golferName, type Golfer, type Team } from "@/lib/db";
 import { useClubData, type HistoricResult } from "@/lib/history";
+import { SUPABASE_ENABLED } from "@/lib/supabase/env";
+import { useMe } from "@/lib/use-me";
 
 /** Results page for a past trip, built from imported history (historic_results). */
 export function TripResults() {
   const { year } = useParams<{ year: string }>();
   const d = useClubData();
+  const me = useMe();
 
   if (!d) {
     return (
@@ -43,6 +47,9 @@ export function TripResults() {
   const mvps = [trip.mvp_golfer_id, ...d.awards.filter((a) => a.year === trip.year && (a.kind === "mvp" || a.kind === "co_mvp")).map((a) => a.golfer_id)]
     .filter((id, i, all): id is string => !!id && all.indexOf(id) === i);
   const founding = isFoundingTrip(trip);
+  const myId = me?.golfer?.id;
+  const isAdmin = me?.golfer?.role === "admin";
+  const onRoster = !!myId && d.members.some((m) => m.trip_id === trip.id && m.golfer_id === myId);
   const dates = trip.start_date && trip.end_date ? `${fmtDate(trip.start_date)} – ${fmtDate(trip.end_date)}` : null;
 
   return (
@@ -176,6 +183,10 @@ export function TripResults() {
             })}
           </div>
         </section>
+        )}
+
+        {SUPABASE_ENABLED && me !== undefined && (
+          <TripPhotos tripId={trip.id} golfers={d.golfers} myId={myId} isAdmin={isAdmin} canUpload={onRoster || isAdmin} />
         )}
 
         {trip.notes && (

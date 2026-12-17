@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ImagePlus, Loader2, MessageCircle, Radio, Send, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { golferName, type Golfer } from "@/lib/db";
+import { shrinkImage } from "@/lib/image";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 
@@ -38,17 +39,6 @@ function ago(iso: string) {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
-/** Shrink a photo before upload so the wall stays fast on the course. */
-async function shrink(file: File, max = 1600): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * k);
-  canvas.height = Math.round(bmp.height * k);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b!), "image/jpeg", 0.85));
 }
 
 export function Wall() {
@@ -214,7 +204,7 @@ function Composer({ golferId, onPosted }: { golferId: string; onPosted: () => vo
     let image_path: string | null = null;
     if (file) {
       const path = `wall/${golferId}/${Date.now()}.jpg`;
-      const { error } = await s.storage.from("photos").upload(path, await shrink(file), { contentType: "image/jpeg" });
+      const { error } = await s.storage.from("photos").upload(path, (await shrinkImage(file)).blob, { contentType: "image/jpeg" });
       if (error) {
         setBusy(false);
         return setError(error.message);
