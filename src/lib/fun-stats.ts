@@ -1,0 +1,175 @@
+import { shortName, teamLabel } from "@/lib/db";
+import { FOUNDING_YEAR } from "@/lib/founding";
+import { golferHistory, recText, type ClubData, type Rec } from "@/lib/history";
+import { aces, bestPartnerships, bestScrambles, bestWinPct, careerRecords, careerWins, mostTitles, perfectWeekends, winPct } from "@/lib/record-book";
+
+/** One true, bragging-rights stat for the Home page. */
+export interface FunStat {
+  key: string;
+  /** Stats of a kind (all head-to-heads, all 0-fers...) share a group so no one kind floods the rotation. */
+  group: string;
+  /** Short label above the stat, e.g. "Trash talk". */
+  tag: string;
+  text: string;
+  href?: string;
+}
+
+const games = (r: Rec) => r.w + r.l + r.h;
+const list = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/**
+ * Every fun stat the archive supports. All come from the same counts as the Record Book and
+ * golfer profiles, so they're always true. The 2015 founding trip never counts toward records.
+ */
+export function funStats(d: ClubData): FunStat[] {
+  const name = (id: string) => shortName(d.golfers.find((g) => g.id === id), d.golfers);
+  const yearOf = (tripId: string) => d.trips.find((t) => t.id === tripId)?.year ?? 0;
+  const profile = (id: string) => `/golfer/${id}`;
+  const out: FunStat[] = [];
+  const histories = new Map(d.golfers.map((g) => [g.id, golferHistory(d, g.id)]));
+
+  // Titles
+  const titles = mostTitles(d, 1);
+  if (titles.length && titles[0].years.length > 1) {
+    const n = titles[0].years.length;
+    out.push({
+      key: "titles",
+      group: "titles",
+      tag: "Trophy room",
+      text:
+        titles.length === 1
+          ? `${name(titles[0].golferId)} has ${n} titles, the most in club history.`
+          : `${list(titles.map((t) => name(t.golferId)))} share the club record with ${n} titles each.`,
+      href: "/club/records",
+    });
+  }
+
+  // MVPs
+  const mvps = d.golfers
+    .map((g) => ({ id: g.id, years: [...new Set(histories.get(g.id)!.trophies.filter((t) => t.kind === "mvp" || t.kind === "co_mvp").map((t) => t.year))].sort() }))
+    .filter((x) => x.years.length > 0)
+    .sort((a, b) => b.years.length - a.years.length);
+  const top = mvps.filter((x) => x.years.length === mvps[0]?.years.length);
+  if (top.length && top[0].years.length > 1) {
+    out.push({
+      key: "mvps",
+      group: "mvps",
+      tag: "Hardware",
+      text:
+        top.length === 1
+          ? `${name(top[0].id)} is the only ${top[0].years.length}-time MVP (${top[0].years.join(", ")}).`
+          : `${list(top.map((x) => name(x.id)))} are the club's ${top[0].years.length}-time MVPs.`,
+      href: top.length === 1 ? profile(top[0].id) : "/club/records",
+    });
+  }
+  const lastMvp = Math.max(0, ...mvps.flatMap((x) => x.years));
+  if (lastMvp) {
+    const who = mvps.filter((x) => x.years.includes(lastMvp));
+    out.push({
+      key: "reigning-mvp",
+      group: "reigning-mvp",
+      tag: "Reigning MVP",
+      text: `${list(who.map((x) => name(x.id)))} ${who.length > 1 ? "were co-MVPs" : "was MVP"} in ${lastMvp}. Everyone else is chasing.`,
+      href: who.length === 1 ? profile(who[0].id) : "/club/records",
+    });
+  }
+
+  // Weekends: perfect, sweeps, best undefeated, and the 0-fers.
+  const { perfect, nearMisses } = perfectWeekends(d);
+  const real = <T extends { year: number }>(xs: T[]) => xs.filter((x) => x.year !== FOUNDING_YEAR);
+  for (const e of real(perfect)) {
+    out.push({ key: `perfect-${e.golferId}-${e.year}`, group: "perfect", tag: "Perfect weekend", text: `${name(e.golferId)} scored a perfect ${e.points} points in ${e.year}.`, href: profile(e.golferId) });
+  }
+  for (const e of real(nearMisses)) {
+    out.push({ key: `sweep-${e.golferId}-${e.year}`, group: "sweep", tag: "Clean sweep", text: `${name(e.golferId)} went ${recText(e.rec)} in ${e.year}. Not a single match lost.`, href: profile(e.golferId) });
+  }
+  const weekends = d.historic
+    .filter((h) => h.kind === "player_weekend" && h.golfer_id && yearOf(h.trip_id) !== FOUNDING_YEAR)
+    .map((h) => ({ id: h.golfer_id!, year: yearOf(h.trip_id), rec: { w: Number(h.details.wins ?? 0), l: Number(h.details.losses ?? 0), h: Number(h.details.halves ?? 0) } }));
+  for (const e of weekends) {
+    if (e.rec.l === 0 && e.rec.w >= 4 && e.rec.h > 0) {
+      out.push({ key: `unbeaten-${e.id}-${e.year}`, group: "unbeaten", tag: "Unbeaten", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year} without losing a match.`, href: profile(e.id) });
+    }
+    if (e.rec.w === 0 && e.rec.l >= 4) {
+      out.push({ key: `winless-${e.id}-${e.year}`, group: "winless", tag: "Trash talk", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year}. Zero match wins all weekend.`, href: profile(e.id) });
+    }
+  }
+
+  // Career
+  const wins = careerWins(d, 1);
+  if (wins.length === 1) {
+    out.push({ key: "career-wins", group: "career-wins", tag: "All-time", text: `${name(wins[0].golferId)} has ${wins[0].rec.w} career match wins, the most in club history.`, href: profile(wins[0].golferId) });
+  }
+  const pct = bestWinPct(d, 1);
+  if (pct.length === 1) {
+    const e = pct[0];
+    out.push({
+      key: "win-pct",
+      group: "win-pct",
+      tag: "All-time",
+      text: `${name(e.golferId)} wins ${Math.round(winPct(e.rec) * 100)}% of matches (${recText(e.rec)}), the best in the club.`,
+      href: profile(e.golferId),
+    });
+  }
+  const losses = careerRecords(d).sort((a, b) => b.rec.l - a.rec.l);
+  if (losses.length && losses[0].rec.l > 0 && (losses.length === 1 || losses[1].rec.l < losses[0].rec.l)) {
+    out.push({ key: "career-losses", group: "career-losses", tag: "Trash talk", text: `${name(losses[0].golferId)} has lost ${losses[0].rec.l} matches, more than anyone in club history.`, href: profile(losses[0].golferId) });
+  }
+
+  // Partnerships and Friday
+  const pair = bestPartnerships(d, 1);
+  if (pair.length === 1) {
+    const [a, b] = pair[0].pair;
+    out.push({ key: "partners", group: "partners", tag: "Best team", text: `${name(a)} & ${name(b)} are ${recText(pair[0].rec)} together on Saturdays.`, href: "/club/records" });
+  }
+  const scramble = bestScrambles(d, 1);
+  if (scramble.length === 1) {
+    const s = scramble[0];
+    const toPar = s.toPar === 0 ? "even par" : s.toPar < 0 ? `${s.toPar}` : `+${s.toPar}`;
+    out.push({ key: "scramble", group: "scramble", tag: "Friday scramble", text: `${teamLabel(s.teamName)} shot ${toPar} in ${s.year}, the best Friday scramble on record.`, href: "/club/records" });
+  }
+  for (const a of aces(d)) {
+    out.push({ key: `ace-${a.id}`, group: "ace", tag: "Hole-in-one", text: `${name(a.golfer_id)} made a hole-in-one in ${a.year}${a.note ? `: ${a.note}` : ""}.`, href: profile(a.golfer_id) });
+  }
+
+  // Sunday singles head-to-heads: at least 3 meetings and one side clearly ahead.
+  for (const [id, h] of histories) {
+    for (const [opp, r] of h.h2h) {
+      if (games(r) >= 3 && r.w - r.l >= 2) {
+        out.push({ key: `h2h-${id}-${opp}`, group: "h2h", tag: "Head to head", text: `${name(id)} is ${recText(r)} against ${name(opp)} in Sunday singles.`, href: profile(id) });
+      }
+    }
+  }
+
+  // Longest wait for a first title (finished, competitive trips only).
+  const finished = new Set(d.trips.filter((t) => t.year !== FOUNDING_YEAR && t.champion_team_name && !t.is_active).map((t) => t.year));
+  const droughts = d.golfers
+    .map((g) => {
+      const h = histories.get(g.id)!;
+      return { id: g.id, trips: h.years.filter((y) => finished.has(y.year)).length, titles: h.trophies.filter((t) => t.kind === "champion").length };
+    })
+    .filter((x) => x.titles === 0 && x.trips >= 4)
+    .sort((a, b) => b.trips - a.trips);
+  if (droughts.length) {
+    const most = droughts.filter((x) => x.trips === droughts[0].trips);
+    out.push({
+      key: "drought",
+      group: "drought",
+      tag: "Trash talk",
+      text: `${list(most.map((x) => name(x.id)))} ${most.length > 1 ? "have" : "has"} played ${most[0].trips} trips and ${most.length > 1 ? "are" : "is"} still waiting on a first title.`,
+      href: most.length === 1 ? profile(most[0].id) : "/club/records",
+    });
+  }
+
+  return out;
+}
+
+const any = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+
+/** A random pick: first a random kind of stat, then one of that kind. Never the one just shown. */
+export function pickStat(stats: FunStat[], notKey?: string): FunStat | null {
+  const pool = stats.length > 1 ? stats.filter((s) => s.key !== notKey) : stats;
+  if (!pool.length) return null;
+  const group = any([...new Set(pool.map((s) => s.group))]);
+  return any(pool.filter((s) => s.group === group));
+}
