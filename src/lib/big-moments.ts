@@ -44,7 +44,6 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   const team = (id: string) => teamLabel(t.teams.find((x) => x.id === id)?.name);
   const par = t.tees.find((x) => x.id === (t.groups.find((g) => g.id === groupId)?.tee_id ?? round.tee_id))?.par ?? [];
   const out: Moment[] = [];
-  const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 
   // Friday: a team's round is in.
   if (round.format === "team_scramble" && hole === 18) {
@@ -119,7 +118,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
     const second = board.standings.find((s) => s.teamId !== now.teamId);
     out.push({
       ref: `lead:${t.trip.id}:${now.teamId}:${settled}`,
-      body: `🚩 ${team(now.teamId)} ${was ? "takes over" : "takes"} the lead, ${pts(now.total)}${second ? ` to ${pts(second.total)} for ${team(second.teamId)}` : ""}.`,
+      body: `🚩 New leader: ${team(now.teamId)} (${now.total})${second ? ` passes ${team(second.teamId)} (${second.total})` : ""}`,
     });
   }
   const champs = (b: typeof board) => b.scenarios.filter((s) => s.kind === "clinched" || s.kind === "champion").map((s) => s.teamId);
