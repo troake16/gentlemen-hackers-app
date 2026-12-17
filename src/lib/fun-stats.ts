@@ -164,12 +164,21 @@ export function funStats(d: ClubData): FunStat[] {
   return out;
 }
 
-const any = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+/** Calendar day in Ocean City (Eastern time) as YYYY-MM-DD, so the stat flips at midnight there for everyone. */
+export function easternDay(ms: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+}
 
-/** A random pick: first a random kind of stat, then one of that kind. Never the one just shown. */
-export function pickStat(stats: FunStat[], notKey?: string): FunStat | null {
-  const pool = stats.length > 1 ? stats.filter((s) => s.key !== notKey) : stats;
-  if (!pool.length) return null;
-  const group = any([...new Set(pool.map((s) => s.group))]);
-  return any(pool.filter((s) => s.group === group));
+/**
+ * Stat of the day: the same for everyone on a given (Eastern) day. Days cycle through the
+ * kinds of stat in turn, then step to the next stat within each kind, so back-to-back days
+ * never show the same kind and every stat comes up eventually.
+ */
+export function statOfTheDay(stats: FunStat[], day: string): FunStat | null {
+  if (!stats.length) return null;
+  const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+  const groups = [...new Set(stats.map((s) => s.group))].sort();
+  const group = groups[n % groups.length];
+  const items = stats.filter((s) => s.group === group).sort((a, b) => a.key.localeCompare(b.key));
+  return items[Math.floor(n / groups.length) % items.length];
 }
