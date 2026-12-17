@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DEMO_ME_ID } from "@/lib/demo-tournament";
 import { getSupabase } from "@/lib/supabase/client";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { setViewAs, SPECTATOR, SPECTATOR_PREVIEW_ID, useViewAs } from "@/lib/view-as";
@@ -22,7 +23,12 @@ export function useMe() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const viewAs = useViewAs();
   useEffect(() => {
-    if (!SUPABASE_ENABLED) return;
+    if (!SUPABASE_ENABLED) {
+      // Local demo mode: act as the demo admin golfer.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- demo identity
+      setMe({ email: "demo@example.com", golfer: { id: DEMO_ME_ID, first_name: "Tim", last_name: "Roake", nickname: null, role: "admin" } });
+      return;
+    }
     const supabase = getSupabase();
     let cancelled = false;
     (async () => {

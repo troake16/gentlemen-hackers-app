@@ -17,7 +17,9 @@ import {
   type TeamScenario,
   unscheduledMatches,
 } from "@/lib/scoring";
-import type { Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
+import type { Course, Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
+import { demoTournament } from "@/lib/demo-tournament";
+import { onQueueChange, pendingScores, subjectKey } from "@/lib/score-queue";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
@@ -31,6 +33,7 @@ export interface Tournament {
   golfers: Golfer[];
   rounds: Round[];
   tees: Tee[];
+  courses: Course[];
   groups: Group[];
   players: GroupPlayer[];
   matches: MatchRow[];
@@ -111,47 +114,105 @@ export function computeBoard(t: Tournament): LiveBoard {
   };
 }
 
+const SNAPSHOT_KEY = "ghgc-tournament-snapshot";
+
+function readSnapshot(): { t: Tournament; at: number } | null {
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Scores still waiting for signal on this phone, laid over what the server has. */
+export function withPending(t: Tournament): Tournament {
+  const queued = pendingScores().filter((r) => t.rounds.some((x) => x.id === r.round_id));
+  if (!queued.length) return t;
+  const keys = new Set(queued.map(subjectKey));
+  return {
+    ...t,
+    scores: [
+      ...t.scores.filter((s) => !keys.has(subjectKey(s))),
+      ...queued.map((r) => ({ ...r, id: `local-${subjectKey(r)}`, updated_at: new Date().toISOString() })),
+    ],
+  };
+}
+
 /**
  * Loads the active trip's tournament and keeps scores live via Supabase Realtime.
  * `undefined` while loading, `null` if there is no active trip.
+ * With no signal it keeps showing the last copy this phone saw (`offlineSince` says from when).
  */
 export function useTournament() {
   const [t, setT] = useState<Tournament | null | undefined>(undefined);
+  const [offlineSince, setOfflineSince] = useState<number | null>(null);
 
   const loadAll = useCallback(async () => {
-    const supabase = getSupabase();
-    const { data: trip } = await supabase.from("trips").select("*").eq("is_active", true).maybeSingle();
-    if (!trip) return setT(null);
-    const { data: rounds } = await supabase.from("rounds").select("*").eq("trip_id", trip.id).order("day_number");
-    const roundIds = ((rounds as Round[]) ?? []).map((r) => r.id);
-    const [teams, members, golfers, tees, groups, matches, scores] = await Promise.all([
-      supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
-      supabase.from("team_members").select("*").eq("trip_id", trip.id),
-      supabase.from("golfers").select("*"),
-      supabase.from("tees").select("*"),
-      supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),
-      supabase.from("matches").select("*").in("round_id", roundIds),
-      supabase.from("hole_scores").select("*").in("round_id", roundIds),
-    ]);
-    const groupIds = ((groups.data as Group[]) ?? []).map((g) => g.id);
-    const { data: players } = await supabase.from("group_players").select("*").in("group_id", groupIds);
-    setT({
-      trip: trip as Trip,
-      rounds: (rounds as Round[]) ?? [],
-      teams: (teams.data as Team[]) ?? [],
-      members: (members.data as TeamMember[]) ?? [],
-      golfers: (golfers.data as Golfer[]) ?? [],
-      tees: (tees.data as Tee[]) ?? [],
-      groups: (groups.data as Group[]) ?? [],
-      matches: (matches.data as MatchRow[]) ?? [],
-      scores: (scores.data as HoleScoreRow[]) ?? [],
-      players: (players as GroupPlayer[]) ?? [],
-    });
+    try {
+      const supabase = getSupabase();
+      const { data: trip, error } = await supabase.from("trips").select("*").eq("is_active", true).maybeSingle();
+      if (error) throw error;
+      if (!trip) {
+        localStorage.removeItem(SNAPSHOT_KEY);
+        setOfflineSince(null);
+        return setT(null);
+      }
+      const { data: rounds, error: roundsError } = await supabase.from("rounds").select("*").eq("trip_id", trip.id).order("day_number");
+      if (roundsError) throw roundsError;
+      const roundIds = ((rounds as Round[]) ?? []).map((r) => r.id);
+      const [teams, members, golfers, tees, courses, groups, matches, scores] = await Promise.all([
+        supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
+        supabase.from("team_members").select("*").eq("trip_id", trip.id),
+        supabase.from("golfers").select("*"),
+        supabase.from("tees").select("*"),
+        supabase.from("courses").select("*"),
+        supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),
+        supabase.from("matches").select("*").in("round_id", roundIds),
+        supabase.from("hole_scores").select("*").in("round_id", roundIds),
+      ]);
+      const failed = [teams, members, golfers, tees, courses, groups, matches, scores].find((r) => r.error);
+      if (failed) throw failed.error;
+      const groupIds = ((groups.data as Group[]) ?? []).map((g) => g.id);
+      const { data: players, error: playersError } = await supabase.from("group_players").select("*").in("group_id", groupIds);
+      if (playersError) throw playersError;
+      const next: Tournament = {
+        trip: trip as Trip,
+        rounds: (rounds as Round[]) ?? [],
+        teams: (teams.data as Team[]) ?? [],
+        members: (members.data as TeamMember[]) ?? [],
+        golfers: (golfers.data as Golfer[]) ?? [],
+        tees: (tees.data as Tee[]) ?? [],
+        courses: (courses.data as Course[]) ?? [],
+        groups: (groups.data as Group[]) ?? [],
+        matches: (matches.data as MatchRow[]) ?? [],
+        scores: (scores.data as HoleScoreRow[]) ?? [],
+        players: (players as GroupPlayer[]) ?? [],
+      };
+      try {
+        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ t: next, at: Date.now() }));
+      } catch {
+        // Storage full or blocked: the live copy still works.
+      }
+      setOfflineSince(null);
+      setT(withPending(next));
+    } catch {
+      // No signal (or a hiccup): keep what's on screen, or fall back to the last saved copy.
+      const snap = readSnapshot();
+      setT((prev) => prev ?? (snap ? withPending(snap.t) : prev));
+      setOfflineSince((prev) => prev ?? snap?.at ?? Date.now());
+    }
   }, []);
 
   useEffect(() => {
-    if (!SUPABASE_ENABLED) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    if (!SUPABASE_ENABLED) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- local demo data
+      setT(withPending(demoTournament()));
+      return;
+    }
+    // Show the last copy instantly, then refresh it.
+    const snap = readSnapshot();
+    if (snap) setT(withPending(snap.t));
     loadAll();
     const supabase = getSupabase();
     const channel = supabase
@@ -160,9 +221,8 @@ export function useTournament() {
         setT((prev) => {
           if (!prev) return prev;
           const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as HoleScoreRow;
-          const subject = (r: HoleScoreRow) => `${r.group_id}|${r.hole}|${r.golfer_id ?? r.side_key}`;
           // Drop the old copy, including an optimistic local one for the same hole/player.
-          const rest = prev.scores.filter((s) => s.id !== row.id && (payload.eventType === "DELETE" || subject(s) !== subject(row)));
+          const rest = prev.scores.filter((s) => s.id !== row.id && (payload.eventType === "DELETE" || subjectKey(s) !== subjectKey(row)));
           return { ...prev, scores: payload.eventType === "DELETE" ? rest : [...rest, row] };
         });
       })
@@ -180,6 +240,9 @@ export function useTournament() {
     };
   }, [loadAll]);
 
+  // When queued scores go out (or are dropped), refresh so the screen matches the server.
+  useEffect(() => onQueueChange(() => setT((prev) => (prev ? withPending(prev) : prev))), []);
+
   const board = useMemo(() => (t ? computeBoard(t) : null), [t]);
-  return { t, board, reload: loadAll, setT };
+  return { t, board, reload: loadAll, setT, offlineSince };
 }
