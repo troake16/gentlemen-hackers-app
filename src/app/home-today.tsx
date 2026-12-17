@@ -7,7 +7,7 @@ import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Shar
 import { ChecklistCard } from "@/components/checklist-card";
 import { PushCard } from "@/components/push-card";
 import { TripHero } from "@/components/trip-hero";
-import { golferName, ROUND_DAYS, type Group, type Round } from "@/lib/db";
+import { golferName, ROUND_DAYS, teamLabel, type Group, type Round } from "@/lib/db";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
@@ -209,7 +209,7 @@ function MyMatches({ t, round, group, myId, title }: { t: Tournament; round: Rou
       <Card>
         <SectionTitle>{title}</SectionTitle>
         <p className="mt-1 text-lg">
-          Team {team(teamId!)?.name}: <strong>{toPar === 0 ? "Even" : toPar > 0 ? `+${toPar}` : toPar}</strong> thru {diffs.length}
+          {teamLabel(team(teamId!)?.name)}: <strong>{toPar === 0 ? "Even" : toPar > 0 ? `+${toPar}` : toPar}</strong> thru {diffs.length}
         </p>
       </Card>
     );
@@ -305,7 +305,7 @@ function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
             {t.trip.year} {t.trip.name} champions
           </p>
           <h1 className="font-display text-6xl leading-none tracking-wide" style={{ color: team?.color && team.color !== "#1b2a5c" ? team.color : undefined }}>
-            Team {name}
+            {teamLabel(name)}
           </h1>
           {champ && <p className="mt-1 text-lg text-cream/90">{champ.total} points</p>}
         </div>
@@ -369,7 +369,7 @@ function PreTrip({ t, myId }: { t: Tournament | null; myId: string | null }) {
               <span className="h-12 w-2 rounded-full" style={{ background: myTeam.color }} />
               <div className="min-w-0">
                 <p className="text-sm font-semibold tracking-wider text-crimson uppercase">Your team</p>
-                <p className="font-display text-3xl leading-none text-navy">Team {myTeam.name}</p>
+                <p className="font-display text-3xl leading-none text-navy">{teamLabel(myTeam.name)}</p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
