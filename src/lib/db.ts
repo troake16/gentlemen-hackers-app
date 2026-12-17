@@ -26,7 +26,7 @@ export interface Award {
   id: string;
   golfer_id: string;
   year: number;
-  kind: "champion" | "mvp" | "co_mvp" | "other";
+  kind: "champion" | "mvp" | "co_mvp" | "hole_in_one" | "other";
   note: string | null;
 }
 

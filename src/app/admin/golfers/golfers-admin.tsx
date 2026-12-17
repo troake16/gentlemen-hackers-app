@@ -178,7 +178,7 @@ function GolferForm({ golfer, onDone }: { golfer: Partial<Golfer>; onDone: () =>
   );
 }
 
-const AWARD_LABEL: Record<Award["kind"], string> = { champion: "Champion", mvp: "MVP", co_mvp: "Co-MVP", other: "Other" };
+const AWARD_LABEL: Record<Award["kind"], string> = { champion: "Champion", mvp: "MVP", co_mvp: "Co-MVP", hole_in_one: "Hole-in-one", other: "Other" };
 
 /** Trophy case entries for years without full trip data. Titles from trips in the app are added automatically. */
 function AwardsEditor({ golferId }: { golferId: string }) {
@@ -236,7 +236,7 @@ function AwardsEditor({ golferId }: { golferId: string }) {
           ))}
         </select>
       </div>
-      {kind === "other" && <input className={`${inputCls} text-sm`} placeholder="What for?" value={note} onChange={(e) => setNote(e.target.value)} />}
+      {(kind === "other" || kind === "hole_in_one") && <input className={`${inputCls} text-sm`} placeholder={kind === "hole_in_one" ? "Course and hole, e.g. Eagle's Landing #5" : "What for?"} value={note} onChange={(e) => setNote(e.target.value)} />}
       <Button variant="ghost" onClick={add} className="w-full">
         <Plus className="size-4" /> Add to trophy case
       </Button>

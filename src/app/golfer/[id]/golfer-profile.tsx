@@ -82,7 +82,7 @@ export function GolferProfile() {
               <span key={i} className="flex items-center gap-1 rounded-full bg-navy px-3 py-1 text-sm font-semibold text-cream">
                 <Star className="size-4 text-gold" />
                 {t.year}
-                {t.kind === "mvp" ? " MVP" : t.kind === "co_mvp" ? " Co-MVP" : t.note ? ` ${t.note}` : ""}
+                {t.kind === "mvp" ? " MVP" : t.kind === "co_mvp" ? " Co-MVP" : t.kind === "hole_in_one" ? ` Hole-in-one ⛳${t.note ? ` ${t.note}` : ""}` : t.note ? ` ${t.note}` : ""}
               </span>
             ))}
           </div>
