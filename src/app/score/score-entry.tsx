@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, CloudOff, Eraser, Info, LayoutList, Loader2, Lock, Minus, Plus, SquarePen } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
-import { golferName, ROUND_DAYS, type Group, type Round } from "@/lib/db";
+import { golferName, ROUND_DAYS, shortName, type Group, type Round } from "@/lib/db";
 import { postScoreUpdates } from "@/lib/auto-posts";
 import { parFor, scoreBook, toMiniMatch, useTournament, type Tournament } from "@/lib/live";
 import { clearHole, flushQueue, onQueueChange, pendingScores, saveScores, subjectKey, type ScoreWrite } from "@/lib/score-queue";
@@ -77,7 +77,7 @@ function subjectsFor(t: Tournament, round: Round, group: Group, hole: number): S
 /** On Sunday, show the rows as the matches being played on these holes ("Roake v Brash"). */
 function sectionsFor(t: Tournament, round: Round, group: Group, hole: number, subjects: Subject[]): { title: string | null; subjects: Subject[] }[] {
   if (round.format !== "singles_rotation") return [{ title: null, subjects }];
-  const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   const matches = t.matches.filter((m) => m.group_id === group.id && m.segment === segmentOf(hole));
   if (!matches.length) return [{ title: null, subjects }];
   const used = new Set<string>();
@@ -181,7 +181,7 @@ export function ScoreEntry() {
                   .filter((p) => p.group_id === g.id)
                   .map((p) => t.golfers.find((x) => x.id === p.golfer_id))
                   .filter(Boolean)
-                  .map((x) => x!.last_name)
+                  .map((x) => shortName(x!, t.golfers))
                   .join(", ");
                 const holesIn = new Set(t.scores.filter((s) => s.group_id === g.id).map((s) => s.hole)).size;
                 return (
@@ -293,7 +293,7 @@ function GroupScorer({
   const segment = segmentOf(hole);
   const format: MatchFormat | "team_scramble" | null =
     round.format === "pairs_rotation" ? SATURDAY_FORMATS[segment] : round.format === "singles_rotation" ? "singles" : round.format === "team_scramble" ? "team_scramble" : null;
-  const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
 
   function moveTo(h: number) {
     setHole(h);
@@ -679,7 +679,7 @@ function ScoreRow({
 
 /** "Holes 7-12 Four-Ball: Roake & Martin 1 UP thru 2" for the match(es) on these holes. */
 function MatchStrip({ t, round, group, hole, book, par }: { t: Tournament; round: Round; group: Group; hole: number; book: ReturnType<typeof scoreBook>; par: number[] }) {
-  const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   if (round.format === "team_scramble") {
     const teamId = t.players.find((p) => p.group_id === group.id)?.team_id;
     const card = teamId ? book.team[teamId] : undefined;

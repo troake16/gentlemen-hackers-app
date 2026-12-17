@@ -7,7 +7,7 @@ import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Shar
 import { ChecklistCard } from "@/components/checklist-card";
 import { PushCard } from "@/components/push-card";
 import { TripHero } from "@/components/trip-hero";
-import { golferName, ROUND_DAYS, teamLabel, type Group, type Round } from "@/lib/db";
+import { golferName, ROUND_DAYS, shortName, teamLabel, type Group, type Round } from "@/lib/db";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
@@ -195,7 +195,7 @@ function RoundCard({
 /** My mini-matches today with live status, the current one highlighted. */
 function MyMatches({ t, round, group, myId, title }: { t: Tournament; round: Round; group: Group; myId: string; title: string }) {
   const book = scoreBook(t.scores.filter((s) => s.group_id === group.id));
-  const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   const team = (id: string) => t.teams.find((x) => x.id === id);
 
   if (round.format === "team_scramble") {

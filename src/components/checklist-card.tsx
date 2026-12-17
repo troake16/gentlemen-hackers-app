@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
-import type { Golfer, TeamMember } from "@/lib/db";
+import { shortName, type Golfer, type TeamMember } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useActiveTrip } from "@/lib/use-active-trip";
 import { useMe } from "@/lib/use-me";
@@ -106,7 +106,7 @@ export function ChecklistCard() {
                     className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium ${done ? "bg-green-700 text-cream" : "bg-parchment text-ink/60"}`}
                   >
                     {done ? <Check className="size-3" /> : <X className="size-3" />}
-                    {g.last_name}
+                    {shortName(g, golfers)}
                   </button>
                 );
               })}

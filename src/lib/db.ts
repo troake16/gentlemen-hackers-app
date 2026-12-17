@@ -73,6 +73,18 @@ export interface TeamMember {
 export const golferName = (g: Pick<Golfer, "first_name" | "last_name" | "nickname">) =>
   [g.first_name, g.last_name].filter(Boolean).join(" ") || g.nickname || "Unnamed golfer";
 
+/**
+ * Short name for tight spots ("Roake v Brash"): the last name, unless another golfer in `all`
+ * shares it (the Bordino brothers), then with the first name or initial ("CJ Bordino", "M. Bordino").
+ */
+export const shortName = (g: Pick<Golfer, "id" | "first_name" | "last_name"> | undefined, all: Pick<Golfer, "id" | "last_name">[]) => {
+  if (!g) return "";
+  const shared = all.some((o) => o.id !== g.id && o.last_name.trim().toLowerCase() === g.last_name.trim().toLowerCase());
+  if (!shared || !g.first_name) return g.last_name;
+  const first = g.first_name.trim();
+  return `${first.length <= 2 ? first : `${first[0]}.`} ${g.last_name}`;
+};
+
 export interface Course {
   id: string;
   name: string;
