@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Camera, ChevronRight, Clock, Dices, Flame, Shuffle } from "lucide-react";
+import { Camera, ChevronRight, Clock, Flame, Shuffle } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { golferName, ROUND_DAYS, teamLabel } from "@/lib/db";
-import { funStats, pickStat, type FunStat } from "@/lib/fun-stats";
+import { easternDay, funStats, statOfTheDay } from "@/lib/fun-stats";
 import { golferHistory, recText, type ClubData } from "@/lib/history";
 import type { Tournament } from "@/lib/live";
 import { getSupabase } from "@/lib/supabase/client";
@@ -107,21 +107,18 @@ export function ArchivePhoto({ d }: { d: ClubData }) {
   );
 }
 
-/** A random true stat from the archive. Tap the dice for another. */
+/** Stat of the day: one true stat from the archive, the same for everyone that day. */
 export function FunStatCard({ d }: { d: ClubData }) {
+  const now = useNow();
   const stats = useMemo(() => funStats(d), [d]);
-  const [stat, setStat] = useState<FunStat | null>(null);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- random pick only in the browser
-    setStat(pickStat(stats));
-  }, [stats]);
+  const stat = now === null ? null : statOfTheDay(stats, easternDay(now));
   if (!stat) return null;
 
   return (
     <div className={`${cardClass} flex items-start gap-3 border-l-4 border-l-crimson p-4`}>
       <Flame className="mt-0.5 size-5 shrink-0 text-crimson" />
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold tracking-wider text-crimson uppercase">{stat.tag}</p>
+        <p className="text-xs font-semibold tracking-wider text-crimson uppercase">Stat of the day · {stat.tag}</p>
         {stat.href ? (
           <Link href={stat.href} className="text-base font-semibold text-navy">
             {stat.text}
@@ -130,11 +127,6 @@ export function FunStatCard({ d }: { d: ClubData }) {
           <p className="text-base font-semibold text-navy">{stat.text}</p>
         )}
       </div>
-      {stats.length > 1 && (
-        <button type="button" onClick={() => setStat(pickStat(stats, stat.key))} aria-label="Another stat" className="-m-2 shrink-0 p-2 text-navy/60">
-          <Dices className="size-6" />
-        </button>
-      )}
     </div>
   );
 }

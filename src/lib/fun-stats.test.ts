@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { funStats, pickStat } from "./fun-stats";
+import { easternDay, funStats, statOfTheDay } from "./fun-stats";
 import type { ClubData, HistoricResult } from "./history";
 
 let n = 0;
@@ -51,19 +51,20 @@ describe("fun stats", () => {
     expect(h2h.map((s) => s.text)).toEqual(["CJ Bordino is 2-0-1 against Simkovich in Sunday singles."]);
   });
 
-  it("never repeats the stat just shown", () => {
+  it("shows one stat per Eastern day, cycling kinds so back-to-back days differ", () => {
     const stats = [
-      { key: "a", group: "x", tag: "", text: "a" },
-      { key: "b", group: "x", tag: "", text: "b" },
+      ...["h1", "h2", "h3"].map((key) => ({ key, group: "h2h", tag: "", text: key })),
+      { key: "t", group: "titles", tag: "", text: "t" },
     ];
-    for (let i = 0; i < 20; i++) expect(pickStat(stats, "a")?.key).toBe("b");
-    expect(pickStat([])).toBeNull();
+    const days = ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"].map((d) => statOfTheDay(stats, d)!);
+    expect(statOfTheDay(stats, "2026-12-17")).toBe(days[0]);
+    for (let i = 1; i < days.length; i++) expect(days[i].group).not.toBe(days[i - 1].group);
+    expect(new Set(days.filter((s) => s.group === "h2h").map((s) => s.key)).size).toBe(3);
+    expect(statOfTheDay([], "2026-12-17")).toBeNull();
   });
 
-  it("picks a kind of stat first so ten head-to-heads don't drown out one title stat", () => {
-    const stats = [...Array.from({ length: 10 }, (_, i) => ({ key: `h${i}`, group: "h2h", tag: "", text: "" })), { key: "t", group: "titles", tag: "", text: "" }];
-    let titles = 0;
-    for (let i = 0; i < 2000; i++) if (pickStat(stats)?.group === "titles") titles++;
-    expect(titles).toBeGreaterThan(800);
+  it("flips the day at midnight Eastern, not UTC", () => {
+    expect(easternDay(Date.parse("2026-12-18T03:30:00Z"))).toBe("2026-12-17");
+    expect(easternDay(Date.parse("2026-12-18T05:30:00Z"))).toBe("2026-12-18");
   });
 });
