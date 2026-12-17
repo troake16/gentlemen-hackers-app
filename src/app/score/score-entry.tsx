@@ -169,6 +169,7 @@ export function ScoreEntry() {
           onBack={() => {
             setPicked(null);
             setShowList(true);
+            window.scrollTo(0, 0);
           }}
           onLocalSave={(rows) => setT((prev) => (prev ? mergeScores(prev, rows) : prev))}
           onLocalClear={(h) => setT((prev) => (prev ? { ...prev, scores: prev.scores.filter((s) => !(s.group_id === group.id && s.hole === h)) } : prev))}
@@ -271,6 +272,11 @@ function GroupScorer({
   const [confirmClear, setConfirmClear] = useState(false);
   const [pendingNav, setPendingNav] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
+
+  // Opening a group from a scrolled list would otherwise keep the old scroll position and hide the score inputs.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   // Keep trying to send scores saved without signal: now, every 20 seconds, and whenever the app comes back.
   useEffect(() => {
