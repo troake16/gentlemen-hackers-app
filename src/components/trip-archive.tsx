@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Trophy } from "lucide-react";
+import { Star, Trophy } from "lucide-react";
+import { isFoundingTrip } from "@/lib/founding";
 import { useClubData } from "@/lib/history";
 
 /** Years that have a trip logo in /public/brand/trips. Others show the club crest. */
@@ -25,6 +26,11 @@ export function TripArchive() {
             <div className="px-3 py-2">
               <p className="font-display text-xl text-navy">{t.year}</p>
               <p className="truncate text-xs text-ink/60">{t.name}</p>
+              {isFoundingTrip(t) && (
+                <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-semibold text-crimson">
+                  <Star className="size-3 shrink-0 text-gold" /> The Original 6
+                </p>
+              )}
               {t.champion_team_name && (
                 <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-semibold text-navy">
                   <Trophy className="size-3 shrink-0 text-gold" /> {t.champion_team_name}

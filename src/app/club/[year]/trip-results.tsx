@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
+import { Avatar } from "@/components/avatar";
 import { tripLogo } from "@/components/trip-archive";
+import { isFoundingTrip } from "@/lib/founding";
 import { golferName, type Golfer, type Team } from "@/lib/db";
 import { useClubData, type HistoricResult } from "@/lib/history";
 
@@ -40,6 +42,7 @@ export function TripResults() {
   const players = hist.filter((h) => h.kind === "player_weekend").sort((a, b) => Number(b.value) - Number(a.value));
   const mvps = [trip.mvp_golfer_id, ...d.awards.filter((a) => a.year === trip.year && (a.kind === "mvp" || a.kind === "co_mvp")).map((a) => a.golfer_id)]
     .filter((id, i, all): id is string => !!id && all.indexOf(id) === i);
+  const founding = isFoundingTrip(trip);
   const dates = trip.start_date && trip.end_date ? `${fmtDate(trip.start_date)} – ${fmtDate(trip.end_date)}` : null;
 
   return (
@@ -62,6 +65,8 @@ export function TripResults() {
       </header>
 
       <div className="space-y-5 px-4 py-5">
+        {founding && <OriginalSix teams={teams} golfer={golfer} memberIds={(teamId) => d.members.filter((m) => m.team_id === teamId).map((m) => m.golfer_id)} />}
+
         {trip.champion_team_name && (
           <div className="rounded-xl bg-gold/20 p-4 text-center">
             <Trophy className="mx-auto size-7 text-gold" />
@@ -75,6 +80,7 @@ export function TripResults() {
           </div>
         )}
 
+        {!founding && (
         <section>
           <h2 className="font-display text-2xl text-navy">Final Standings</h2>
           <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
@@ -93,6 +99,7 @@ export function TripResults() {
           </ul>
           {records.size > 0 && <p className="mt-1 text-xs text-ink/50">Points on today&apos;s scoring. Record is 6-hole matches won-lost-halved.</p>}
         </section>
+        )}
 
         {friday.length > 0 && (
           <section>
@@ -138,6 +145,7 @@ export function TripResults() {
           </section>
         )}
 
+        {!founding && (
         <section>
           <h2 className="font-display text-2xl text-navy">Rosters</h2>
           <div className="mt-2 space-y-2">
@@ -168,15 +176,40 @@ export function TripResults() {
             })}
           </div>
         </section>
+        )}
 
         {trip.notes && (
           <section className="rounded-xl bg-parchment p-4">
-            <h2 className="text-xs font-semibold tracking-wider text-ink/60 uppercase">About these results</h2>
+            <h2 className="text-xs font-semibold tracking-wider text-ink/60 uppercase">{founding ? "About this trip" : "About these results"}</h2>
             <p className="mt-1 text-sm leading-relaxed text-ink/80">{trip.notes}</p>
           </section>
         )}
       </div>
     </div>
+  );
+}
+
+/** The 2015 founding trip: no competition, just the six who started it. */
+function OriginalSix({ teams, golfer, memberIds }: { teams: Team[]; golfer: (id: string) => Golfer | undefined; memberIds: (teamId: string) => string[] }) {
+  const six = teams.flatMap((t) => memberIds(t.id)).map(golfer).filter((g): g is Golfer => !!g);
+  return (
+    <section className="rounded-xl bg-gold/20 p-4 text-center">
+      <Star className="mx-auto size-7 text-gold" />
+      <p className="font-display text-3xl text-navy">The Original 6</p>
+      <p className="text-xs tracking-wider text-ink/60 uppercase">Where it all started</p>
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        {six.map((g) => (
+          <Link key={g.id} href={`/golfer/${g.id}`} className="flex flex-col items-center gap-1">
+            <Avatar golfer={g} size={56} />
+            <span className="text-xs leading-tight font-semibold text-navy">
+              {g.first_name}
+              <br />
+              {g.last_name}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
