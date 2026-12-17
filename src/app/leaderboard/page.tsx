@@ -94,12 +94,12 @@ function DemoLeaderboard() {
               <p className="text-[11px] font-semibold tracking-wider text-crimson uppercase">
                 Holes {(match.segment - 1) * 6 + 1}–{match.segment * 6} · {FORMAT_LABEL[match.format]}
               </p>
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-semibold">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="min-w-0 truncate text-sm font-semibold">
                   {a.name} <span className="text-ink/40">vs</span> {b.name}
                 </span>
                 <span
-                  className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold text-cream"
+                  className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream"
                   style={{ background: leader?.color ?? "#6b7280" }}
                 >
                   {leader ? `${leader.name.split(" ")[0]} ` : ""}
