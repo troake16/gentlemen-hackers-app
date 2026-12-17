@@ -85,11 +85,21 @@ export const shortName = (g: Pick<Golfer, "id" | "first_name" | "last_name"> | u
   return `${first.length <= 2 ? first : `${first[0]}.`} ${g.last_name}`;
 };
 
+export interface CoursePhoto {
+  /** Site path that ships with the app (/courses/...) or a path in the public `logos` bucket. */
+  path: string;
+  credit: string | null;
+}
+
 export interface Course {
   id: string;
   name: string;
   address: string | null;
   website: string | null;
+  /** Ordered; the first is the cover. Missing before the course-photos migration. */
+  photos?: CoursePhoto[] | null;
+  /** One line about the course, shown under its name on the weekend cards. */
+  blurb?: string | null;
 }
 
 export interface Tee {

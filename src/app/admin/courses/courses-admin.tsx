@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import type { Course, Tee } from "@/lib/db";
+import type { Course, CoursePhoto, Tee } from "@/lib/db";
+import { shrinkImage } from "@/lib/image";
+import { coursePhotos, coursePhotoUrl } from "@/lib/storage";
 import { getSupabase } from "@/lib/supabase/client";
 
 const DEFAULT_PAR = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -55,6 +57,19 @@ export function CoursesAdmin() {
               onBlur={(e) => run(supabase.from("courses").update({ address: e.target.value.trim() || null }).eq("id", c.id))}
             />
           </Field>
+          <Field label="About" hint="One line under the course name on the weekend cards.">
+            <textarea
+              rows={2}
+              className={inputCls}
+              defaultValue={c.blurb ?? ""}
+              onBlur={(e) => (e.target.value.trim() || null) !== (c.blurb ?? null) && run(supabase.from("courses").update({ blurb: e.target.value.trim() || null }).eq("id", c.id))}
+            />
+          </Field>
+          <PhotosEditor
+            course={c}
+            onSave={(photos) => run(supabase.from("courses").update({ photos }).eq("id", c.id))}
+            onError={setError}
+          />
           {tees
             .filter((t) => t.course_id === c.id)
             .map((t) => (
@@ -120,5 +135,84 @@ function TeeEditor({ tee, onSave, onDelete }: { tee: Tee; onSave: (p: Partial<Te
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Course photos for the weekend cards: first one is the cover. Uploads go to the public
+ * `logos` bucket under courses/<course id>/; the built-in photos live in public/courses/.
+ */
+function PhotosEditor({ course, onSave, onError }: { course: Course; onSave: (photos: CoursePhoto[]) => void; onError: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const migrated = Array.isArray(course.photos);
+  const photos = coursePhotos(course);
+
+  async function add(files: FileList) {
+    setBusy(true);
+    const added: CoursePhoto[] = [];
+    for (const file of Array.from(files)) {
+      try {
+        const { blob } = await shrinkImage(file, 1600, 0.85);
+        const path = `courses/${course.id}/${crypto.randomUUID()}.jpg`;
+        const { error } = await getSupabase().storage.from("logos").upload(path, blob, { contentType: "image/jpeg" });
+        if (error) throw new Error(error.message);
+        added.push({ path, credit: null });
+      } catch (e) {
+        onError(e instanceof Error ? e.message : "Upload failed");
+      }
+    }
+    setBusy(false);
+    if (added.length) onSave([...photos, ...added]);
+  }
+
+  function remove(i: number) {
+    const p = photos[i];
+    if (!p.path.startsWith("/")) getSupabase().storage.from("logos").remove([p.path]);
+    onSave(photos.filter((_, j) => j !== i));
+  }
+
+  function move(i: number, d: -1 | 1) {
+    const next = [...photos];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onSave(next);
+  }
+
+  return (
+    <Field label="Photos" hint={migrated ? "First photo is the cover. Swipe through the rest on the card." : "Run the course-photos SQL in Supabase to edit these."}>
+      <div className="space-y-2">
+        {photos.map((p, i) => (
+          <div key={p.path} className="flex items-center gap-2 rounded-lg bg-parchment/60 p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- admin thumbnail */}
+            <img src={coursePhotoUrl(p.path)} alt="" className="h-12 w-20 shrink-0 rounded object-cover" />
+            <input
+              className={`${inputCls} min-w-0 flex-1 py-1 text-sm`}
+              placeholder="Photo credit"
+              defaultValue={p.credit ?? ""}
+              disabled={!migrated}
+              onBlur={(e) => (e.target.value.trim() || null) !== p.credit && onSave(photos.map((x, j) => (j === i ? { ...x, credit: e.target.value.trim() || null } : x)))}
+            />
+            {migrated && (
+              <div className="flex shrink-0 items-center text-navy">
+                <button type="button" aria-label="Move earlier" disabled={i === 0} onClick={() => move(i, -1)} className="p-1 disabled:opacity-30">
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button type="button" aria-label="Move later" disabled={i === photos.length - 1} onClick={() => move(i, 1)} className="p-1 disabled:opacity-30">
+                  <ChevronRight className="size-4" />
+                </button>
+                <button type="button" aria-label="Remove photo" onClick={() => remove(i)} className="p-1 text-crimson">
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+        {migrated && (
+          <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-navy/30 px-4 py-2 text-sm font-semibold text-navy">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />} Add photos
+            <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => e.target.files?.length && add(e.target.files)} />
+          </label>
+        )}
+      </div>
+    </Field>
   );
 }
