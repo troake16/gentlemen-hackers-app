@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { originalSix } from "@/lib/founding";
 import { golferHistory, useClubData } from "@/lib/history";
 
 /** Active trip's teams with their golfers, then every member of the club, most trips first. */
@@ -12,6 +13,7 @@ export function ClubRoster() {
   const trip = d.trips.find((t) => t.is_active);
   const teams = d.teams.filter((t) => t.trip_id === trip?.id).sort((a, b) => a.name.localeCompare(b.name));
 
+  const founders = originalSix(d);
   const yearOf = (tripId: string) => d.trips.find((t) => t.id === tripId)?.year;
   const members = d.golfers
     .filter((g) => g.role !== "spectator")
@@ -85,6 +87,9 @@ export function ClubRoster() {
                   {g.last_name}
                 </span>
                 <span className="text-[10px] text-ink/50">Since {since}</span>
+                {founders.has(g.id) && (
+                  <span className="rounded-full bg-crimson px-1.5 py-px text-[9px] font-bold tracking-wide text-cream uppercase">Original 6</span>
+                )}
                 {(titles > 0 || trips > 0) && (
                   <span className="flex items-center gap-1.5 text-[10px] text-ink/60">
                     {trips > 0 && <span>{trips} {trips === 1 ? "trip" : "trips"}</span>}

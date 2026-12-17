@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { ChevronLeft, ExternalLink, Loader2, Medal, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { golferName } from "@/lib/db";
+import { FOUNDING_YEAR, originalSix } from "@/lib/founding";
 import { golferHistory, recPoints, recText, useClubData, type Rec } from "@/lib/history";
 import { useMe } from "@/lib/use-me";
 
@@ -38,6 +39,7 @@ export function GolferProfile() {
     })
     .filter((x) => x.opp)
     .sort((a, b) => b.r.w + b.r.l + b.r.h - (a.r.w + a.r.l + a.r.h));
+  const founder = originalSix(d).has(g.id);
   const links = Array.isArray(g.links) ? g.links : [];
 
   return (
@@ -61,6 +63,14 @@ export function GolferProfile() {
       </header>
 
       <div className="space-y-5 px-4 py-5">
+        {founder && (
+          <Link
+            href={`/club/${FOUNDING_YEAR}`}
+            className="mx-auto flex w-fit items-center gap-1 rounded-full bg-crimson px-3 py-1 text-sm font-semibold text-cream"
+          >
+            <Star className="size-4 text-gold" /> Original 6 · {FOUNDING_YEAR}
+          </Link>
+        )}
         {titles.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {titles.map((t) => (
