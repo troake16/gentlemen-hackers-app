@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { tripLogo } from "@/components/trip-archive";
+import { TeamLogo } from "@/components/team-logo";
 import { TripPhotos } from "@/components/trip-photos";
 import { isFoundingTrip } from "@/lib/founding";
 import { golferName, type Golfer, type Team } from "@/lib/db";
@@ -76,7 +77,11 @@ export function TripResults() {
 
         {trip.champion_team_name && (
           <div className="rounded-xl bg-gold/20 p-4 text-center">
-            <Trophy className="mx-auto size-7 text-gold" />
+            {teamByName.get(trip.champion_team_name)?.logo_path ? (
+              <TeamLogo team={teamByName.get(trip.champion_team_name)} size={112} width={240} className="mx-auto mb-1" />
+            ) : (
+              <Trophy className="mx-auto size-7 text-gold" />
+            )}
             <p className="font-display text-3xl text-navy">{trip.champion_team_name}</p>
             <p className="text-xs tracking-wider text-ink/60 uppercase">Champions</p>
             {mvps.length > 0 && (
@@ -96,7 +101,7 @@ export function TripResults() {
               return (
                 <li key={t.id} className="flex items-center gap-3 px-4 py-2">
                   <span className="w-5 text-center font-display text-xl text-navy">{t.final_position ?? ""}</span>
-                  <span className="size-3 rounded-full" style={{ background: t.color }} />
+                  <TeamLogo team={t} size={36} width={56} />
                   <span className="flex-1 font-semibold">{t.name}</span>
                   {r?.label && <span className="text-xs text-ink/50">{r.label}</span>}
                   {t.final_points != null && <span className="w-10 text-right font-display text-xl text-navy">{Number(t.final_points)}</span>}
@@ -162,7 +167,9 @@ export function TripResults() {
                 .map((m) => golfer(m.golfer_id))
                 .filter((g): g is Golfer => !!g);
               return (
-                <div key={t.id} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm" style={{ borderLeft: `5px solid ${t.color}` }}>
+                <div key={t.id} className="flex gap-3 rounded-xl border border-navy/10 bg-white p-3 shadow-sm" style={{ borderLeft: `5px solid ${t.color}` }}>
+                  {t.logo_path && <TeamLogo team={t} size={64} width={96} />}
+                  <div className="min-w-0 flex-1">
                   <p className="font-semibold text-navy">{t.name}</p>
                   {roster.length === 0 ? (
                     <p className="text-sm text-ink/50">Roster not added yet.</p>
@@ -178,6 +185,7 @@ export function TripResults() {
                       ))}
                     </p>
                   )}
+                  </div>
                 </div>
               );
             })}
