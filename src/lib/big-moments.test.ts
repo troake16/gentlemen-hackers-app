@@ -70,6 +70,17 @@ describe("bigMoments", () => {
     const friday: Tournament = { ...t, scores: t.scores.filter((s) => s.round_id === fri.id) };
     const g = t.groups.find((x) => x.round_id === fri.id)!;
     const posts = bigMoments(empty, friday, fri, g.id, 18);
-    expect(posts.some((p) => p.ref.startsWith("lead:") && p.body.includes("takes the lead"))).toBe(true);
+    expect(posts.some((p) => p.ref.startsWith("lead:") && p.body.startsWith("🚩 New leader: "))).toBe(true);
+  });
+
+  it("never doubles 'Team' and reads naturally", () => {
+    const t = demoTournament();
+    const named: Tournament = { ...t, teams: t.teams.map((x, i) => ({ ...x, name: i % 2 ? `Team ${x.name}` : x.name })) };
+    const fri = t.rounds.find((r) => r.day_number === 1)!;
+    const g = t.groups.find((x) => x.round_id === fri.id)!;
+    const friday: Tournament = { ...named, scores: t.scores.filter((s) => s.round_id === fri.id) };
+    const posts = bigMoments({ ...named, scores: [] }, friday, fri, g.id, 18);
+    for (const p of posts) expect(p.body).not.toMatch(/Team Team/);
+    expect(posts.find((p) => p.ref.startsWith("lead:"))?.body).toMatch(/^🚩 New leader: Team \w+ \([\d.]+\) passes Team \w+ \([\d.]+\)$/);
   });
 });

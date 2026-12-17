@@ -5,7 +5,7 @@
  * Each moment carries a `ref` that is the same on every phone that saves the same hole,
  * so two scorers can't post it twice (posts.ref is unique).
  */
-import type { Round } from "@/lib/db";
+import { teamLabel, type Round } from "@/lib/db";
 import { computeBoard, scoreBook, toMiniMatch, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch, type MiniMatchResult } from "@/lib/scoring";
 
@@ -41,7 +41,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   const book = scoreBook(t.scores.filter((s) => s.group_id === groupId));
   const prevBook = scoreBook(before.scores.filter((s) => s.group_id === groupId));
   const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
-  const team = (id: string) => t.teams.find((x) => x.id === id)?.name ?? "";
+  const team = (id: string) => teamLabel(t.teams.find((x) => x.id === id)?.name);
   const par = t.tees.find((x) => x.id === (t.groups.find((g) => g.id === groupId)?.tee_id ?? round.tee_id))?.par ?? [];
   const out: Moment[] = [];
 
@@ -118,12 +118,12 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
     const second = board.standings.find((s) => s.teamId !== now.teamId);
     out.push({
       ref: `lead:${t.trip.id}:${now.teamId}:${settled}`,
-      body: `🚩 Team ${team(now.teamId)} take${was ? "s over" : "s"} the lead with ${now.total} pts${second ? `. ${team(second.teamId)} ${second.total}` : ""}.`,
+      body: `🚩 New leader: ${team(now.teamId)} (${now.total})${second ? ` passes ${team(second.teamId)} (${second.total})` : ""}`,
     });
   }
   const champs = (b: typeof board) => b.scenarios.filter((s) => s.kind === "clinched" || s.kind === "champion").map((s) => s.teamId);
   for (const teamId of champs(board).filter((id) => !champs(prevBoard).includes(id))) {
-    out.push({ ref: `cup:${t.trip.id}:${teamId}`, body: `🏆 Team ${team(teamId)} clinch the ${t.trip.year} title! Nobody can catch them now.` });
+    out.push({ ref: `cup:${t.trip.id}:${teamId}`, body: `🏆 ${team(teamId)} clinches the ${t.trip.year} title! Nobody can catch them now.` });
   }
 
   return out;

@@ -57,6 +57,13 @@ export interface Team {
   final_points: number | null;
 }
 
+/** "Team Brash", whether the team's name already says "Team" or not. */
+export const teamLabel = (name: string | null | undefined) => {
+  const n = (name ?? "").trim();
+  if (!n) return "Their team";
+  return /^team\b/i.test(n) ? n : `Team ${n}`;
+};
+
 export interface TeamMember {
   team_id: string;
   golfer_id: string;
