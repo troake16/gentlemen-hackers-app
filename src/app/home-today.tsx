@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Share, Smartphone, Trophy } from "lucide-react";
 import { ChecklistCard } from "@/components/checklist-card";
+import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
 import { PushCard } from "@/components/push-card";
 import { TripHero } from "@/components/trip-hero";
 import { golferName, ROUND_DAYS, shortName, teamLabel, type Group, type Round } from "@/lib/db";
+import { useClubData } from "@/lib/history";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
@@ -46,7 +48,7 @@ export function HomeToday() {
   const spectator = me?.golfer?.role === "spectator";
 
   if (!phase || phase.kind === "pre" || !t || !board) {
-    return <PreTrip t={t ?? null} myId={myId} />;
+    return <PreTrip t={t ?? null} myId={myId} spectator={spectator} />;
   }
   if (phase.kind === "post") return <PostTrip t={t} board={board} />;
 
@@ -313,6 +315,7 @@ function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
       </section>
       <div className="space-y-5 px-4 py-5">
         <Standings t={t} board={board} myId={null} />
+        <ArchiveExtras />
         <Link href="/wall" className="flex h-12 items-center justify-between rounded-xl bg-navy px-4 font-semibold text-cream">
           Relive it in the Clubhouse <ChevronRight className="size-5" />
         </Link>
@@ -335,8 +338,21 @@ function useInstalled(): boolean | null {
   return installed;
 }
 
-function PreTrip({ t, myId }: { t: Tournament | null; myId: string | null }) {
+/** Random fun stat and archive photo, once club history has loaded. */
+function ArchiveExtras() {
+  const d = useClubData();
+  if (!d) return null;
+  return (
+    <>
+      <FunStatCard d={d} />
+      <ArchivePhoto d={d} />
+    </>
+  );
+}
+
+function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | null; spectator: boolean }) {
   const installed = useInstalled();
+  const d = useClubData();
   const me = myId && t ? t.golfers.find((g) => g.id === myId) : null;
   const myTeamId = myId && t ? t.members.find((m) => m.golfer_id === myId)?.team_id : null;
   const myTeam = t?.teams.find((x) => x.id === myTeamId);
@@ -363,23 +379,33 @@ function PreTrip({ t, myId }: { t: Tournament | null; myId: string | null }) {
       </section>
 
       <div className="space-y-5 px-4 py-6">
-        {myTeam && (
-          <Card>
-            <div className="flex items-center gap-3">
-              <span className="h-12 w-2 rounded-full" style={{ background: myTeam.color }} />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold tracking-wider text-crimson uppercase">Your team</p>
-                <p className="font-display text-3xl leading-none text-navy">{teamLabel(myTeam.name)}</p>
+        {d && myId && !spectator ? (
+          <MyCard d={d} t={t} myId={myId} />
+        ) : (
+          myTeam && (
+            <Card>
+              <div className="flex items-center gap-3">
+                <span className="h-12 w-2 rounded-full" style={{ background: myTeam.color }} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold tracking-wider text-crimson uppercase">Your team</p>
+                  <p className="font-display text-3xl leading-none text-navy">{teamLabel(myTeam.name)}</p>
+                </div>
               </div>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {teammates.map((g) => (
-                <Link key={g!.id} href={`/golfer/${g!.id}`} className="rounded-full bg-parchment px-3 py-1.5 text-sm font-semibold text-navy">
-                  {golferName(g!)}
-                </Link>
-              ))}
-            </div>
-          </Card>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {teammates.map((g) => (
+                  <Link key={g!.id} href={`/golfer/${g!.id}`} className="rounded-full bg-parchment px-3 py-1.5 text-sm font-semibold text-navy">
+                    {golferName(g!)}
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )
+        )}
+        {d && (
+          <>
+            <FunStatCard d={d} />
+            <ArchivePhoto d={d} />
+          </>
         )}
 
         {(installed === false || (me && !me.avatar_path)) && (
