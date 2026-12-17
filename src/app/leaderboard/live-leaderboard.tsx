@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Loader2, PencilLine, Radio } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
 import { WhatItTakes } from "@/components/what-it-takes";
-import { golferName } from "@/lib/db";
+import { golferName, shortName } from "@/lib/db";
 import { computeBoard, useTournament, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, type Segment } from "@/lib/scoring";
 
@@ -109,7 +109,7 @@ export function LiveLeaderboard() {
             .map(({ match, result }) => {
               const a = team(match.sideA.teamId);
               const b = team(match.sideB.teamId);
-              const nm = (ids: string[]) => ids.map((id) => t.golfers.find((g) => g.id === id)?.last_name).join(" & ");
+              const nm = (ids: string[]) => ids.map((id) => shortName(t.golfers.find((g) => g.id === id), t.golfers)).join(" & ");
               const leader = result.margin > 0 ? { t: a, n: nm(match.sideA.golferIds) } : result.margin < 0 ? { t: b, n: nm(match.sideB.golferIds) } : null;
               return (
                 <div key={match.id} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm">

@@ -5,7 +5,7 @@
  * Each moment carries a `ref` that is the same on every phone that saves the same hole,
  * so two scorers can't post it twice (posts.ref is unique).
  */
-import { teamLabel, type Round } from "@/lib/db";
+import { shortName, teamLabel, type Round } from "@/lib/db";
 import { computeBoard, scoreBook, toMiniMatch, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch, type MiniMatchResult } from "@/lib/scoring";
 
@@ -40,7 +40,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   const t = after;
   const book = scoreBook(t.scores.filter((s) => s.group_id === groupId));
   const prevBook = scoreBook(before.scores.filter((s) => s.group_id === groupId));
-  const last = (id: string) => t.golfers.find((g) => g.id === id)?.last_name ?? "";
+  const last = (id: string) => shortName(t.golfers.find((g) => g.id === id), t.golfers);
   const team = (id: string) => teamLabel(t.teams.find((x) => x.id === id)?.name);
   const par = t.tees.find((x) => x.id === (t.groups.find((g) => g.id === groupId)?.tee_id ?? round.tee_id))?.par ?? [];
   const out: Moment[] = [];

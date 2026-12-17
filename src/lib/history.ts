@@ -68,18 +68,27 @@ function finishedMatches(d: ClubData) {
   return d.matches.filter((m) => done.has(m.round_id));
 }
 
-/** Final results from matches played in the app (1v1 and 2v2), one row per opponent pairing. */
-function singlesResults(d: ClubData) {
-  const out: { a: string; b: string; outcome: "A" | "B" | "H"; singles: boolean }[] = [];
+/** Finished 6-hole matches played in the app (finalized rounds only), with who won. */
+export function appMatchResults(d: ClubData) {
+  const out: { tripId: string; sideA: string[]; sideB: string[]; outcome: "A" | "B" | "H" }[] = [];
   const byGroup = new Map<string, HoleScoreRow[]>();
   for (const s of d.scores) byGroup.set(s.group_id, [...(byGroup.get(s.group_id) ?? []), s]);
   for (const m of finishedMatches(d)) {
     const mm = toMiniMatch(m);
     const r = scoreMiniMatch(mm, resolveSideCards(mm, scoreBook(byGroup.get(m.group_id) ?? [])));
     if (r.state !== "final") continue;
-    const outcome = r.margin > 0 ? "A" : r.margin < 0 ? "B" : "H";
-    const singles = m.side_a.length === 1 && m.side_b.length === 1;
-    for (const a of m.side_a) for (const b of m.side_b) out.push({ a, b, outcome, singles });
+    const tripId = d.rounds.find((x) => x.id === m.round_id)?.trip_id ?? "";
+    out.push({ tripId, sideA: m.side_a, sideB: m.side_b, outcome: r.margin > 0 ? "A" : r.margin < 0 ? "B" : "H" });
+  }
+  return out;
+}
+
+/** Final results from matches played in the app (1v1 and 2v2), one row per opponent pairing. */
+function singlesResults(d: ClubData) {
+  const out: { a: string; b: string; outcome: "A" | "B" | "H"; singles: boolean }[] = [];
+  for (const m of appMatchResults(d)) {
+    const singles = m.sideA.length === 1 && m.sideB.length === 1;
+    for (const a of m.sideA) for (const b of m.sideB) out.push({ a, b, outcome: m.outcome, singles });
   }
   return out;
 }
@@ -115,16 +124,12 @@ export function golferHistory(d: ClubData, golferId: string): GolferHistory {
     bump(r.singles ? h2h : h2hPairs, opp, res);
   }
   // Career record: app matches (each match once, even for pairs) + imported weekend records.
-  for (const m of finishedMatches(d)) {
-    const side = m.side_a.includes(golferId) ? "A" : m.side_b.includes(golferId) ? "B" : null;
+  for (const m of appMatchResults(d)) {
+    const side = m.sideA.includes(golferId) ? "A" : m.sideB.includes(golferId) ? "B" : null;
     if (!side) continue;
-    const mm = toMiniMatch(m);
-    const rows = d.scores.filter((s) => s.group_id === m.group_id);
-    const r = scoreMiniMatch(mm, resolveSideCards(mm, scoreBook(rows)));
-    if (r.state !== "final") continue;
-    countedTrips.add(d.rounds.find((x) => x.id === m.round_id)?.trip_id ?? "");
-    if (r.margin === 0) career.h++;
-    else if ((r.margin > 0) === (side === "A")) career.w++;
+    countedTrips.add(m.tripId);
+    if (m.outcome === "H") career.h++;
+    else if (m.outcome === side) career.w++;
     else career.l++;
   }
   for (const h of d.historic) {
