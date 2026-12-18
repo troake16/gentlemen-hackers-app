@@ -58,20 +58,20 @@ export function GolferProfile() {
             <h1 className="font-display text-4xl leading-none">{golferName(g)}</h1>
             {g.nickname && <p className="text-sm text-cream/70">&ldquo;{g.nickname}&rdquo;</p>}
             {g.first_year && <p className="text-sm text-cream/70">Hacker since {g.first_year}</p>}
+            {founder && (
+              <Link
+                href={`/club/${FOUNDING_YEAR}`}
+                className="mt-1 inline-flex items-center gap-1 rounded-full border border-cream/25 px-2 py-0.5 text-[11px] font-medium text-cream/70"
+              >
+                <Star className="size-3 text-gold/80" /> Original 6
+              </Link>
+            )}
           </div>
         </div>
         <div className="h-1 bg-crimson" />
       </header>
 
       <div className="space-y-5 px-4 py-5">
-        {founder && (
-          <Link
-            href={`/club/${FOUNDING_YEAR}`}
-            className="mx-auto flex w-fit items-center gap-1 rounded-full bg-crimson px-3 py-1 text-sm font-semibold text-cream"
-          >
-            <Star className="size-4 text-gold" /> Original 6 · {FOUNDING_YEAR}
-          </Link>
-        )}
         {titles.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {titles.map((t) => (
