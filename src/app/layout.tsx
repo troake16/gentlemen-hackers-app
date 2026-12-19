@@ -26,6 +26,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${bebas.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
+        {/* iOS 26 Safari ignores theme-color and tints the status bar area from a
+            fixed element touching the top edge (falling back to the cream body,
+            which shows as a pale fade over the navy header). This navy strip
+            gives it the header color and keeps scrolled content out from under
+            the clock in the installed app. */}
+        <div aria-hidden className="status-bar-fill" />
         <div className="mx-auto flex min-h-dvh max-w-md flex-col">
           <main className="min-w-0 flex-1 overflow-x-clip pb-24">{children}</main>
           <Suspense>
