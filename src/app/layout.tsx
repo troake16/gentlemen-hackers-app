@@ -11,7 +11,9 @@ const bebas = Bebas_Neue({ variable: "--font-bebas", weight: "400", subsets: ["l
 export const metadata: Metadata = {
   title: { default: "Gentlemen Hackers", template: "%s · Gentlemen Hackers" },
   description: "Club hub and live tournament scoring for the Gentlemen Hackers Golf Club.",
-  appleWebApp: { capable: true, title: "GHGC", statusBarStyle: "black-translucent" },
+  // No statusBarStyle: since iOS 26, "black-translucent" makes the Home Screen app
+  // blur and fade the top of the page under the clock, whatever the page does.
+  appleWebApp: { capable: true, title: "GHGC" },
   icons: { apple: "/apple-touch-icon.png" },
 };
 
@@ -26,11 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${bebas.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        {/* iOS 26 Safari ignores theme-color and tints the status bar area from a
-            fixed element touching the top edge (falling back to the cream body,
-            which shows as a pale fade over the navy header). This navy strip
-            gives it the header color and keeps scrolled content out from under
-            the clock in the installed app. */}
+        {/* iOS 26+ ignores theme-color. It paints the status bar in the color of a
+            full-width, opaque, fixed element at the top of the page (taller than
+            about 10px), and otherwise draws a pale blur over the header. This
+            navy strip is that element. */}
         <div aria-hidden className="status-bar-fill" />
         <div className="mx-auto flex min-h-dvh max-w-md flex-col">
           <main className="min-w-0 flex-1 overflow-x-clip pb-24">{children}</main>

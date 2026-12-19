@@ -47,3 +47,10 @@ body {
   background: var(--color-navy);
   pointer-events: none;
 }
+/* In the installed app the page starts below the status bar (inset 0), so the
+   strip needs some height of its own for iOS to pick up its color. */
+@media (display-mode: standalone) {
+  .status-bar-fill {
+    height: max(env(safe-area-inset-top), 12px);
+  }
+}
