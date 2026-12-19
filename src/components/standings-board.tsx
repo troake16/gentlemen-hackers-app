@@ -27,7 +27,6 @@ export function StandingsBoard({
         {standings.map((s) => {
           const tm = team(s.teamId);
           const r = s.matchRecord;
-          const played = r.wins + r.losses + r.halves > 0;
           return (
             <div key={s.teamId} className="border-t border-navy/10 px-3 py-3 first:border-0">
               <div className="flex items-center gap-3">
@@ -38,11 +37,9 @@ export function StandingsBoard({
                   <span className="mt-0.5 block text-[13px] text-ink/75 tabular-nums">
                     Fri {fmt(s.points.friday)} · Sat {fmt(s.points.saturday)} · Sun {fmt(s.points.sunday)}
                   </span>
-                  {played && (
-                    <span className="block text-[13px] text-ink/65 tabular-nums">
-                      {r.wins}-{r.losses}-{r.halves} · {s.holesWon} holes won
-                    </span>
-                  )}
+                  <span className="block text-[13px] text-ink/65 tabular-nums">
+                    Record {r.wins}-{r.losses}-{r.halves} · {s.holesWon} holes won
+                  </span>
                 </span>
                 <span className="shrink-0 text-right">
                   <span className="block font-display text-4xl leading-none text-crimson tabular-nums">{fmt(s.total)}</span>
