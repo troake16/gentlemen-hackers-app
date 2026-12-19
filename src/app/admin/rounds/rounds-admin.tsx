@@ -11,6 +11,7 @@ import {
   type Golfer,
   type Group,
   type GroupPlayer,
+  type HoleScoreRow,
   type MatchRow,
   type Round,
   type Team,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/db";
 import { buildSaturdayMatches, buildSundayMatches, FORMAT_LABEL, type MiniMatch } from "@/lib/scoring";
 import { buildComboTee, comboTeeName, sharedTeeNames } from "@/lib/nines";
+import { computeBoard } from "@/lib/live";
 import { getSupabase } from "@/lib/supabase/client";
 
 const toLocalInput = (iso: string | null) => {
@@ -44,6 +46,39 @@ interface Data {
   matches: MatchRow[];
   teams: Team[];
   members: TeamMember[];
+  /** Friday and Saturday scores, for seeding Sunday by the standings. */
+  scores: HoleScoreRow[];
+}
+
+/**
+ * Which teams can fill each Sunday seed, from the standings after Friday and Saturday.
+ * A seed lists every team that could hold that spot, so teams tied in the standings
+ * share the seeds they cover. `null` when seeding doesn't apply (not exactly four teams).
+ */
+function sundaySeedTeams(trip: Trip | undefined, data: Data, golfers: Golfer[], tees: Tee[], courses: Course[]): string[][] | null {
+  if (!trip || data.teams.length !== 4) return null;
+  const sundayRounds = new Set(data.rounds.filter((r) => r.format === "singles_rotation").map((r) => r.id));
+  const { standings } = computeBoard({
+    trip,
+    teams: data.teams,
+    members: data.members,
+    golfers,
+    rounds: data.rounds,
+    tees,
+    courses,
+    groups: data.groups,
+    players: data.players,
+    matches: data.matches.filter((m) => !sundayRounds.has(m.round_id)),
+    scores: data.scores,
+  });
+  return [1, 2, 3, 4].map((seed) =>
+    standings
+      .filter((s) => {
+        const tiedCount = standings.filter((o) => o.position === s.position).length;
+        return s.position <= seed && seed <= s.position + tiedCount - 1;
+      })
+      .map((s) => s.teamId),
+  );
 }
 
 export function RoundsAdmin() {
@@ -53,7 +88,7 @@ export function RoundsAdmin() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [tees, setTees] = useState<Tee[]>([]);
   const [nines, setNines] = useState<CourseNine[]>([]);
-  const [data, setData] = useState<Data>({ rounds: [], groups: [], players: [], matches: [], teams: [], members: [] });
+  const [data, setData] = useState<Data>({ rounds: [], groups: [], players: [], matches: [], teams: [], members: [], scores: [] });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -81,11 +116,13 @@ export function RoundsAdmin() {
     const supabase = getSupabase();
     const { data: rounds } = await supabase.from("rounds").select("*").eq("trip_id", tripId).order("day_number");
     const roundIds = ((rounds as Round[]) ?? []).map((r) => r.id);
-    const [{ data: groups }, { data: teams }, { data: members }, { data: matches }] = await Promise.all([
+    const seedingRoundIds = ((rounds as Round[]) ?? []).filter((r) => r.format !== "singles_rotation").map((r) => r.id);
+    const [{ data: groups }, { data: teams }, { data: members }, { data: matches }, { data: scores }] = await Promise.all([
       supabase.from("groups").select("*").in("round_id", roundIds).order("sort").order("tee_time"),
       supabase.from("teams").select("*").eq("trip_id", tripId).order("name"),
       supabase.from("team_members").select("*").eq("trip_id", tripId),
       supabase.from("matches").select("*").in("round_id", roundIds),
+      supabase.from("hole_scores").select("*").in("round_id", seedingRoundIds),
     ]);
     const groupIds = ((groups as Group[]) ?? []).map((g) => g.id);
     const { data: players } = await supabase.from("group_players").select("*").in("group_id", groupIds);
@@ -96,6 +133,7 @@ export function RoundsAdmin() {
       matches: (matches as MatchRow[]) ?? [],
       teams: (teams as Team[]) ?? [],
       members: (members as TeamMember[]) ?? [],
+      scores: (scores as HoleScoreRow[]) ?? [],
     });
   }, [tripId]);
 
@@ -110,6 +148,7 @@ export function RoundsAdmin() {
   }, []);
 
   const trip = trips.find((t) => t.id === tripId);
+  const seedTeams = useMemo(() => sundaySeedTeams(trip, data, golfers, tees, courses), [trip, data, golfers, tees, courses]);
   const missingDays = ROUND_DAYS.filter((d) => !data.rounds.some((r) => r.day_number === d.day));
 
   async function createRounds() {
@@ -156,6 +195,7 @@ export function RoundsAdmin() {
           courses={courses}
           tees={tees}
           nines={nines}
+          seedTeams={seedTeams}
           onChanged={load}
           onTeesChanged={reloadTees}
           onError={setError}
@@ -172,6 +212,7 @@ function RoundCard({
   courses,
   tees,
   nines,
+  seedTeams,
   onChanged,
   onTeesChanged,
   onError,
@@ -182,6 +223,7 @@ function RoundCard({
   courses: Course[];
   tees: Tee[];
   nines: CourseNine[];
+  seedTeams: string[][] | null;
   onChanged: () => void;
   onTeesChanged: () => Promise<void>;
   onError: (m: string | null) => void;
@@ -288,6 +330,7 @@ function RoundCard({
           data={data}
           golfers={golfers}
           courseTees={courseTees}
+          seedTeams={round.format === "singles_rotation" ? seedTeams : null}
           onChanged={onChanged}
           onError={onError}
         />
@@ -306,6 +349,7 @@ function GroupEditor({
   data,
   golfers,
   courseTees,
+  seedTeams,
   onChanged,
   onError,
 }: {
@@ -314,6 +358,8 @@ function GroupEditor({
   data: Data;
   golfers: Golfer[];
   courseTees: Tee[];
+  /** Sunday only: the teams that can fill each seed, from the standings. */
+  seedTeams: string[][] | null;
   onChanged: () => void;
   onError: (m: string | null) => void;
 }) {
@@ -458,18 +504,31 @@ function GroupEditor({
       {busyElsewhere.has(g.id) ? " (in another group)" : ""}
     </option>
   );
-  const slotSelect = (i: number, label: string) => (
-    <select
-      key={i}
-      aria-label={label}
-      className={`${inputCls} text-sm`}
-      value={slots[i]}
-      onChange={(e) => setSlots((s) => s.map((v, j) => (j === i ? e.target.value : v)))}
-    >
-      <option value="">{label}</option>
-      {rostered.map(golferOption)}
-    </select>
-  );
+  const slotSelect = (i: number, label: string, allowedTeams?: string[]) => {
+    // Sunday seeds only list golfers from the team(s) holding that spot in the standings.
+    // A golfer already saved in the slot stays listed so the pick isn't silently lost.
+    const options = allowedTeams
+      ? rostered.filter((g) => allowedTeams.includes(teamOf.get(g.id)!) || g.id === slots[i])
+      : rostered;
+    return (
+      <select
+        key={i}
+        aria-label={label}
+        className={`${inputCls} text-sm`}
+        value={slots[i]}
+        onChange={(e) => setSlots((s) => s.map((v, j) => (j === i ? e.target.value : v)))}
+      >
+        <option value="">{label}</option>
+        {options.map(golferOption)}
+      </select>
+    );
+  };
+  const seedLabel = (i: number) => {
+    // Before any points are in, every team ties for every seed: keep the plain label.
+    const teams = seedTeams?.[i] ?? [];
+    const names = teams.length < data.teams.length ? teams.map((id) => teamName(id)).filter(Boolean) : [];
+    return names.length ? `Seed ${i + 1} · ${names.join(" / ")}` : `Seed ${i + 1}`;
+  };
   const pickedIds = round.format === "team_scramble" ? data.members.filter((m) => m.team_id === teamId).map((m) => m.golfer_id) : slots.filter(Boolean);
 
   return (
@@ -509,7 +568,7 @@ function GroupEditor({
           <p className="text-[11px] font-semibold tracking-wider text-navy/70 uppercase">
             Seeds by team standing (1 = leading team). Plays 1v4 &amp; 2v3, then 1v3 &amp; 2v4, then 1v2 &amp; 3v4
           </p>
-          {[0, 1, 2, 3].map((i) => slotSelect(i, `Seed ${i + 1}`))}
+          {[0, 1, 2, 3].map((i) => slotSelect(i, seedLabel(i), seedTeams?.[i]))}
         </div>
       )}
 
