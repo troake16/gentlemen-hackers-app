@@ -149,6 +149,8 @@ export function MyCard({ d, t, myId }: { d: ClubData; t: Tournament | null; myId
   const myGroups = t ? t.groups.filter((gr) => gr.tee_time && new Date(gr.tee_time).getTime() > now && t.players.some((p) => p.group_id === gr.id && p.golfer_id === myId)) : [];
   const next = myGroups.sort((a, b) => a.tee_time!.localeCompare(b.tee_time!))[0];
   const nextDay = next ? ROUND_DAYS.find((x) => x.day === t!.rounds.find((r) => r.id === next.round_id)?.day_number) : null;
+  // Within the coming week the weekday is enough ("Friday 1:00 PM"); further out add the date ("Friday 4/9 1:00 PM").
+  const nextDate = next && new Date(next.tee_time!).getTime() - now >= 6 * 86_400_000 ? new Date(next.tee_time!).toLocaleDateString([], { month: "numeric", day: "numeric" }) : null;
 
   return (
     <div className={`${cardClass} p-4`}>
@@ -178,7 +180,7 @@ export function MyCard({ d, t, myId }: { d: ClubData; t: Tournament | null; myId
       )}
       {next && (
         <p className="mt-3 flex items-center gap-2 text-base font-semibold text-navy">
-          <Clock className="size-5" /> Next tee time: {nextDay?.label} {clock(next.tee_time!)}
+          <Clock className="size-5" /> Next tee time: {[nextDay?.label, nextDate, clock(next.tee_time!)].filter(Boolean).join(" ")}
         </p>
       )}
     </div>
