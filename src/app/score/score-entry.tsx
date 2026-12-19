@@ -105,7 +105,9 @@ export function ScoreEntry() {
   const myGroups = useMemo(() => {
     if (!t || !me?.golfer) return [];
     const mine = new Set(t.players.filter((p) => p.golfer_id === me.golfer!.id).map((p) => p.group_id));
-    return t.groups.filter((g) => me.golfer!.role === "admin" || mine.has(g.id));
+    // Tee times without players yet have nothing to score.
+    const filled = new Set(t.players.map((p) => p.group_id));
+    return t.groups.filter((g) => filled.has(g.id) && (me.golfer!.role === "admin" || mine.has(g.id)));
   }, [t, me]);
 
   /** During a round, go straight to my group for today. */

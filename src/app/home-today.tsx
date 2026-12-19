@@ -38,7 +38,7 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 function WeekendCourse({
   r,
 }: {
-  r: { day: string; date: string | null; format: string; course: string; tees: string | null; blurb: string | null; address: string | null; photos: CoursePhoto[]; teeTime: string | null };
+  r: { day: string; date: string | null; format: string; course: string; tees: string | null; blurb: string | null; address: string | null; photos: CoursePhoto[]; teeTime: string | null; firstTee?: boolean };
 }) {
   const when = r.date ? `${r.day} · ${new Date(`${r.date}T12:00:00`).toLocaleDateString([], { month: "long", day: "numeric" })}` : r.day;
   const m = maps(r.address || `${r.course}, ${ACTIVE_TRIP.name}`);
@@ -55,7 +55,7 @@ function WeekendCourse({
         <div className="mt-3 flex items-center gap-2 text-sm font-semibold">
           {r.teeTime && (
             <span className="flex items-center gap-1 rounded-lg bg-parchment px-3 py-2 text-navy">
-              <Clock className="size-4" /> {clock(r.teeTime)}
+              <Clock className="size-4" /> {r.firstTee ? `First tee ${clock(r.teeTime)}` : clock(r.teeTime)}
             </span>
           )}
           <a href={m.apple} className="flex items-center gap-1 rounded-lg border border-navy/30 px-3 py-2 text-navy">
@@ -397,6 +397,8 @@ function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | 
         const course = t.courses.find((c) => c.id === r.course_id);
         const tee = t.tees.find((x) => x.id === r.tee_id);
         const myGroup = myId ? t.groups.find((g) => g.round_id === r.id && t.players.some((p) => p.group_id === g.id && p.golfer_id === myId)) : undefined;
+        // Until groups are set, show the round's earliest start time.
+        const firstTee = t.groups.filter((g) => g.round_id === r.id && g.tee_time).map((g) => g.tee_time!).sort()[0] ?? null;
         return {
           key: r.id,
           day: day?.label ?? "",
@@ -407,7 +409,8 @@ function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | 
           blurb: course?.blurb ?? null,
           address: course?.address ?? null,
           photos: coursePhotos(course),
-          teeTime: myGroup?.tee_time ?? null,
+          teeTime: myGroup?.tee_time ?? firstTee,
+          firstTee: !myGroup?.tee_time && !!firstTee,
         };
       })
     : ACTIVE_TRIP.rounds.map((r) => ({ key: r.day, ...r, date: null, blurb: null, address: null, photos: coursePhotos({ name: r.course }), teeTime: null }));

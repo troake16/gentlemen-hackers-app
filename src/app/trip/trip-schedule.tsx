@@ -118,6 +118,7 @@ export function TripSchedule() {
                           <Clock className="size-3.5" /> {g.tee_time ? time(g.tee_time) : "Tee time TBD"} · {g.name}
                           {gTee && <span className="font-normal text-ink/50"> · {gTee.name}</span>}
                         </p>
+                        {gp.length === 0 && <p className="text-sm text-ink/50">Players TBD</p>}
                         <p className="text-sm">
                           {gp.map((p, i) => {
                             const team = s.teams.find((t) => t.id === p.team_id);

@@ -28,6 +28,9 @@ const toLocalInput = (iso: string | null) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+/** "HH:MM" on the device's clock for a stored tee time. */
+const toTimeInput = (iso: string | null) => toLocalInput(iso).slice(11, 16);
+const addMinutes = (iso: string, n: number) => new Date(new Date(iso).getTime() + n * 60000).toISOString();
 const addDays = (date: string, n: number) => {
   const d = new Date(`${date}T12:00:00`);
   d.setDate(d.getDate() + n);
@@ -197,9 +200,11 @@ function RoundCard({
 
   async function addGroup() {
     onError(null);
+    // New tee times default to 10 minutes after the latest one, so filling out a wave is quick.
+    const last = groups.map((g) => g.tee_time).filter(Boolean).sort().at(-1);
     const { error } = await getSupabase()
       .from("groups")
-      .insert({ round_id: round.id, name: `Group ${groups.length + 1}`, sort: groups.length });
+      .insert({ round_id: round.id, name: `Group ${groups.length + 1}`, sort: groups.length, tee_time: last ? addMinutes(last, 10) : null });
     if (error) onError(error.message);
     onChanged();
   }
@@ -277,7 +282,7 @@ function RoundCard({
 
       {groups.map((g) => (
         <GroupEditor
-          key={g.id}
+          key={`${g.id}-${round.play_date ?? ""}`}
           round={round}
           group={g}
           data={data}
@@ -288,8 +293,9 @@ function RoundCard({
         />
       ))}
       <Button variant="ghost" className="w-full" onClick={addGroup}>
-        <Plus className="size-4" /> Add group / tee time
+        <Plus className="size-4" /> Add tee time
       </Button>
+      <p className="text-xs text-ink/60">Set times now and leave players blank. Everyone sees the times on the schedule, and you can fill in groups later.</p>
     </section>
   );
 }
@@ -336,7 +342,8 @@ function GroupEditor({
   };
 
   const [name, setName] = useState(group.name);
-  const [teeTime, setTeeTime] = useState(toLocalInput(group.tee_time));
+  // With a round date, the admin only picks a clock time; otherwise a full date + time.
+  const [teeTime, setTeeTime] = useState(round.play_date ? toTimeInput(group.tee_time) : toLocalInput(group.tee_time));
   const [teeId, setTeeId] = useState(group.tee_id ?? "");
   const [teamId, setTeamId] = useState(current[0]?.team_id ?? "");
   const [slots, setSlots] = useState<string[]>(initialSlots);
@@ -347,11 +354,12 @@ function GroupEditor({
   const groupMatches = data.matches.filter((m) => m.group_id === group.id).sort((a, b) => a.segment - b.segment);
 
   function playersToSave(): Omit<GroupPlayer, "group_id">[] | string {
+    // Nothing picked yet: save just the tee time. Players can be added later.
+    if (round.format === "team_scramble" ? !teamId : slots.every((s) => !s)) return [];
     if (round.format === "team_scramble") {
-      if (!teamId) return "Pick a team.";
       return data.members.filter((m) => m.team_id === teamId).map((m) => ({ golfer_id: m.golfer_id, team_id: teamId, side: null, seed: null }));
     }
-    if (slots.some((s) => !s)) return "Fill every spot.";
+    if (slots.some((s) => !s)) return "Fill every spot, or clear them all to save just the tee time.";
     if (new Set(slots).size !== slots.length) return "Each golfer can only appear once.";
     const teams = slots.map((s) => teamOf.get(s)!);
     if (round.format === "pairs_rotation") {
@@ -398,10 +406,15 @@ function GroupEditor({
       () =>
         supabase
           .from("groups")
-          .update({ name: name.trim() || group.name, tee_time: fromLocalInput(teeTime), tee_id: teeId || null, scorer_id: scorer || null })
+          .update({
+            name: name.trim() || group.name,
+            tee_time: round.play_date ? (teeTime ? fromLocalInput(`${round.play_date}T${teeTime}`) : null) : fromLocalInput(teeTime),
+            tee_id: teeId || null,
+            scorer_id: list.length ? scorer || null : null,
+          })
           .eq("id", group.id),
       () => supabase.from("group_players").delete().eq("group_id", group.id),
-      () => supabase.from("group_players").insert(list.map((p) => ({ ...p, group_id: group.id }))),
+      () => (list.length ? supabase.from("group_players").insert(list.map((p) => ({ ...p, group_id: group.id }))) : Promise.resolve({ error: null })),
       () => supabase.from("matches").delete().eq("group_id", group.id),
       () => {
         const ms = buildMatches(list);
@@ -463,7 +476,13 @@ function GroupEditor({
     <div className="space-y-2 rounded-lg bg-parchment/60 p-3">
       <div className="grid grid-cols-2 gap-2">
         <input className={`${inputCls} text-sm font-semibold`} value={name} onChange={(e) => setName(e.target.value)} aria-label="Group name" />
-        <input type="datetime-local" className={`${inputCls} text-sm`} value={teeTime} onChange={(e) => setTeeTime(e.target.value)} aria-label="Tee time" />
+        <input
+          type={round.play_date ? "time" : "datetime-local"}
+          className={`${inputCls} text-sm`}
+          value={teeTime}
+          onChange={(e) => setTeeTime(e.target.value)}
+          aria-label="Tee time"
+        />
       </div>
 
       {round.format === "team_scramble" && (
@@ -539,7 +558,7 @@ function GroupEditor({
       )}
       <div className="flex items-center gap-2">
         <Button onClick={() => save()} busy={busy} className="flex-1">
-          Save group{round.format !== "team_scramble" ? " & build matches" : ""}
+          {pickedIds.length === 0 ? "Save tee time" : `Save group${round.format !== "team_scramble" ? " & build matches" : ""}`}
         </Button>
         <button onClick={remove} aria-label="Delete group" className="p-2 text-crimson">
           <Trash2 className="size-4" />
