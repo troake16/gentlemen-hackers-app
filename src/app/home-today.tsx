@@ -8,6 +8,7 @@ import { ChecklistCard } from "@/components/checklist-card";
 import { CoursePhotos } from "@/components/course-photos";
 import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
 import { PushCard } from "@/components/push-card";
+import { TiltCrest } from "@/components/tilt-crest";
 import { TripHero } from "@/components/trip-hero";
 import { golferName, ROUND_DAYS, shortName, teamLabel, type CoursePhoto, type Group, type Round } from "@/lib/db";
 import { useClubData } from "@/lib/history";
@@ -419,7 +420,7 @@ function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: string | 
     <div>
       <section className="pt-safe relative overflow-hidden bg-navy text-cream">
         <div className="flex flex-col items-center px-5 pt-8 text-center">
-          <Image src="/brand/crest.png" alt="Gentlemen Hackers Golf Club crest" width={132} height={132} priority className="drop-shadow-lg" />
+          <TiltCrest size={132} />
           <p className="mt-4 text-xs tracking-[0.3em] text-cream/70 uppercase">Est. 2015</p>
           <h1 className="font-display text-5xl leading-none tracking-wide">Gentlemen Hackers</h1>
         </div>
