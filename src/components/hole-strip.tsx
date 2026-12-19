@@ -8,8 +8,8 @@ export function HoleStrip({ holes, colorA, colorB }: { holes: MiniMatchResult["h
         <span
           key={i}
           title={`Hole ${i + 1}`}
-          className={`flex size-5 items-center justify-center rounded-full text-[9px] font-bold ${
-            h === null ? "border border-dashed border-ink/20 text-ink/30" : h === "H" ? "bg-ink/15 text-ink/50" : "text-cream"
+          className={`flex size-5 items-center justify-center rounded-full text-[13px] font-bold ${
+            h === null ? "border border-dashed border-ink/35" : h === "H" ? "bg-ink/25 text-ink/80" : ""
           }`}
           style={h === "A" ? { background: colorA } : h === "B" ? { background: colorB } : undefined}
         >
