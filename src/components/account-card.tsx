@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 import { setViewAs, SPECTATOR_PREVIEW_ID } from "@/lib/view-as";
 import { ViewAsPicker } from "@/components/view-as";
+import { AsOfPicker } from "@/components/as-of";
 
 export function AccountCard() {
   const me = useMe();
@@ -54,6 +55,7 @@ export function AccountCard() {
           </Link>
         )}
         {me.golfer?.role === "admin" && <ViewAsPicker />}
+        {me.golfer?.role === "admin" && <AsOfPicker />}
         {me.golfer && me.golfer.id !== SPECTATOR_PREVIEW_ID && (
           <Link href="/me" className="rounded-lg border border-navy/30 px-3 py-1.5 text-sm font-semibold text-navy">
             My profile

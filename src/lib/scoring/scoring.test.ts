@@ -110,7 +110,8 @@ describe("6-hole match play", () => {
   it("scores a straightforward win", () => {
     const r = scoreMiniMatch(singles(1), { a: card([4, 4, 3, 5, 4, 4]), b: card([5, 4, 4, 5, 4, 4]) });
     expect(r).toMatchObject({ state: "final", holesWonA: 2, holesWonB: 0, holesHalved: 4, pointsA: 1, pointsB: 0 });
-    expect(r.status).toBe("Won 2 UP (clinched thru 5)"); // 2 up with 1 to play
+    expect(r.status).toBe("Won 2&1"); // 2 up with 1 to play
+    expect(r.statusNote).toBeUndefined(); // finished at the same margin
     expect(r.holes).toEqual(["A", "H", "A", "H", "H", "H"]);
   });
 
@@ -128,7 +129,8 @@ describe("6-hole match play", () => {
     expect(r.holesWonA).toBe(4);
     expect(r.holesWonB).toBe(2);
     expect(r.pointsA).toBe(1);
-    expect(r.status).toBe("Won 2 UP (clinched thru 4)");
+    expect(r.status).toBe("Won 4&2"); // 4 up with 2 to play
+    expect(r.statusNote).toBe("finished 2 UP");
   });
 
   it("reports live status, dormie and clinched", () => {
@@ -137,8 +139,15 @@ describe("6-hole match play", () => {
     expect(scoreMiniMatch(m, { a: card([4, 4]), b: card([4, 4]) }).status).toBe("All Square thru 2");
     expect(scoreMiniMatch(m, { a: card([3, 3, 3]), b: card([4, 4, 4]) }).status).toBe("3 UP thru 3 (dormie)");
     const clinched = scoreMiniMatch(m, { a: card([3, 3, 3, 3]), b: card([4, 4, 4, 4]) });
-    expect(clinched.status).toBe("4 UP thru 4 (clinched)");
+    expect(clinched.status).toBe("Won 4&2");
+    expect(clinched.statusNote).toBe("4 UP thru 4, playing it out");
     expect(clinched.pointsA).toBe(0); // not banked until all 6 are in
+  });
+
+  it("calls a last-hole win by the margin", () => {
+    const r = scoreMiniMatch(singles(1), { a: card([4, 4, 4, 4, 4, 3]), b: card([4, 4, 4, 4, 4, 4]) });
+    expect(r.status).toBe("Won 1 UP");
+    expect(r.statusNote).toBeUndefined();
   });
 
   it("stops at the first unentered hole", () => {

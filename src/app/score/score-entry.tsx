@@ -577,6 +577,7 @@ function GroupScorer({
                     <span className="text-right text-sm font-semibold text-navy">
                       {result.margin > 0 ? `${nm(m.side_a)} ` : result.margin < 0 ? `${nm(m.side_b)} ` : ""}
                       {result.status}
+                      {result.statusNote && <span className="block text-xs font-normal text-ink/60">{result.statusNote}</span>}
                     </span>
                   </div>
                 </div>
