@@ -7,9 +7,9 @@ import { getSupabase } from "@/lib/supabase/client";
 type Level = "scores" | "matchups" | "everything";
 
 const LEVELS: { id: Level; label: string; desc: string }[] = [
-  { id: "scores", label: "Scores only", desc: "Clears every hole score and the automatic score posts on the wall. Groups, matchups and rosters stay. Rounds are unlocked." },
-  { id: "matchups", label: "Scores + groups and matchups", desc: "Also clears tee-time groups and every Saturday/Sunday matchup, so you can set them up again." },
-  { id: "everything", label: "Everything (back to the draft)", desc: "Also empties the team rosters. Team names, colors, crests and captains stay, as do courses, rounds and trip details." },
+  { id: "scores", label: "Scores only", desc: "Clears every hole score and the automatic score posts on the wall. Tee times, groups, matchups and rosters stay. Rounds are unlocked." },
+  { id: "matchups", label: "Scores + groups and matchups", desc: "Also takes the players out of every tee time and clears every Saturday/Sunday matchup, so you can set them up again. The tee times themselves stay, showing Players TBD." },
+  { id: "everything", label: "Everything (back to the draft)", desc: "Also empties the team rosters. Tee times, team names, colors, crests and captains stay, as do courses, rounds and trip details." },
 ];
 
 export function ResetAdmin() {
@@ -30,9 +30,9 @@ export function ResetAdmin() {
     setConfirm("");
     setDone(
       `${r.year} trip reset: ${r.scores} hole scores, ${r.posts} score posts` +
-        (level !== "scores" ? `, ${r.groups} groups` : "") +
         (level === "everything" ? `, ${r.roster_spots} roster spots` : "") +
-        " cleared.",
+        " cleared." +
+        (level !== "scores" ? ` ${r.groups} tee times kept with Players TBD.` : ""),
     );
   }
 
