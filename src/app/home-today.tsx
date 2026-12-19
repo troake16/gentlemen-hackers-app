@@ -3,8 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Share, Smartphone, Trophy } from "lucide-react";
+import { Camera, ChevronRight, Clock, Flag, MapPin, Navigation, PencilLine, Radio, Share, Smartphone, Trophy } from "lucide-react";
 import { ChecklistCard } from "@/components/checklist-card";
+import { TeamLogo } from "@/components/team-logo";
+import { textOn } from "@/lib/color";
 import { CoursePhotos } from "@/components/course-photos";
 import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
 import { PushCard } from "@/components/push-card";
@@ -13,6 +15,7 @@ import { TripHero } from "@/components/trip-hero";
 import { golferName, ROUND_DAYS, shortName, teamLabel, type CoursePhoto, type Group, type Round } from "@/lib/db";
 import { useClubData } from "@/lib/history";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
+import type { Segment } from "@/lib/scoring";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
 import { ACTIVE_TRIP } from "@/lib/trip";
@@ -96,6 +99,9 @@ export function HomeToday() {
   // My round is over once all 18 are in, or long after my tee time.
   const doneForDay = !today || today.locked || holesIn >= 18 || (teeMs !== null && now! - teeMs > 7 * 3600_000);
 
+  // Once anyone has posted a score today, Home leads with the live picture instead of the tee time.
+  const scoring = !!today && (today.status === "live" || t.scores.some((s) => s.round_id === today.id));
+
   const todayCard = today && (
     <RoundCard t={t} round={today} group={group} now={now!} holesIn={holesIn} spectator={spectator} label="Today" />
   );
@@ -103,13 +109,22 @@ export function HomeToday() {
 
   return (
     <div>
-      <TodayHeader t={t} round={doneForDay && phase.next ? phase.next : today} doneForDay={doneForDay} />
+      <TodayHeader t={t} round={doneForDay && phase.next ? phase.next : today} doneForDay={doneForDay} live={scoring && !doneForDay} />
       <div className="space-y-5 px-4 py-5">
         {doneForDay ? (
           <>
             {nextCard}
             <Standings t={t} board={board} myId={myId} />
             {today && group && <MyMatches t={t} round={today} group={group} myId={myId!} title="How you did today" />}
+          </>
+        ) : scoring && today ? (
+          <>
+            {group && !spectator && !today.locked && <ScoreBar group={group} holesIn={holesIn} now={now!} />}
+            <Standings t={t} board={board} myId={myId} />
+            {today.format !== "team_scramble" && group && holesIn > 0 && <MyMatches t={t} round={today} group={group} myId={myId!} title="Your matches" />}
+            <TodayBoard t={t} board={board} round={today} myGroupId={group?.id ?? null} />
+            {spectator || !group ? null : <RoundCard t={t} round={today} group={group} now={now!} holesIn={holesIn} spectator label="Today" compact />}
+            {nextCard}
           </>
         ) : (
           <>
@@ -127,7 +142,7 @@ export function HomeToday() {
   );
 }
 
-function TodayHeader({ t, round, doneForDay }: { t: Tournament; round: Round | null; doneForDay: boolean }) {
+function TodayHeader({ t, round, doneForDay, live }: { t: Tournament; round: Round | null; doneForDay: boolean; live: boolean }) {
   const day = round ? ROUND_DAYS.find((d) => d.day === round.day_number) : null;
   const course = round ? t.courses.find((c) => c.id === round.course_id) : null;
   return (
@@ -139,7 +154,16 @@ function TodayHeader({ t, round, doneForDay }: { t: Tournament; round: Round | n
             {t.trip.year} · {doneForDay && round ? `Up next: ${day?.label}` : day ? `${day.label} · Round ${round!.day_number}` : t.trip.name}
           </p>
           <h1 className="font-display text-4xl leading-none tracking-wide">{day?.blurb ?? "Gentlemen Hackers"}</h1>
-          {course && <p className="truncate text-sm text-cream/85">{course.name}</p>}
+          {(course || live) && (
+            <p className="flex items-center gap-2 text-sm text-cream/85">
+              {live && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-crimson px-2 py-0.5 text-xs font-semibold tracking-wider text-cream uppercase">
+                  <Radio className="size-3.5 animate-pulse" /> Live
+                </span>
+              )}
+              {course && <span className="truncate">{course.name}</span>}
+            </p>
+          )}
         </div>
       </div>
       <div className="h-1 bg-crimson" />
@@ -156,6 +180,7 @@ function RoundCard({
   holesIn,
   spectator,
   label,
+  compact = false,
 }: {
   t: Tournament;
   round: Round;
@@ -164,6 +189,8 @@ function RoundCard({
   holesIn: number;
   spectator: boolean;
   label: string;
+  /** Once scoring is under way: small tee time, no format explainer. */
+  compact?: boolean;
 }) {
   const day = ROUND_DAYS.find((d) => d.day === round.day_number);
   const course = t.courses.find((c) => c.id === round.course_id);
@@ -180,11 +207,13 @@ function RoundCard({
   const isToday = label === "Today";
 
   return (
-    <Card className={isToday ? "border-2 border-crimson" : ""}>
+    <Card className={isToday && !compact ? "border-2 border-crimson" : ""}>
       <p className="text-sm font-semibold tracking-wider text-crimson uppercase">
-        {label} · {day?.label}
+        {compact ? `Your group · ${group?.name ?? ""}` : `${label} · ${day?.label}`}
       </p>
-      {teeTime ? (
+      {compact ? (
+        teeTime && <p className="mt-1 text-base font-semibold text-navy">Tee time {clock(teeTime)}</p>
+      ) : teeTime ? (
         <div className="mt-1 flex items-baseline gap-2">
           <p className="font-display text-5xl leading-none text-navy">{clock(teeTime)}</p>
           <p className="text-base font-medium text-ink/75">
@@ -195,7 +224,7 @@ function RoundCard({
       ) : (
         <p className="mt-1 text-lg font-semibold text-navy">{firstTee ? `First tee ${clock(firstTee)}` : "Tee times coming soon"}</p>
       )}
-      <p className="mt-1 text-base font-semibold">{day?.blurb}</p>
+      {!compact && <p className="mt-1 text-base font-semibold">{day?.blurb}</p>}
       <p className="text-base text-ink/75">
         {course?.name ?? "Course TBD"}
         {tee && ` · ${tee.name} tees`}
@@ -209,7 +238,7 @@ function RoundCard({
           ))}
         </div>
       )}
-      <p className="mt-3 rounded-lg bg-parchment px-3 py-2 text-sm text-ink/85">{HOW_IT_WORKS[round.format]}</p>
+      {!compact && <p className="mt-3 rounded-lg bg-parchment px-3 py-2 text-sm text-ink/85">{HOW_IT_WORKS[round.format]}</p>}
       {m && (
         <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-semibold">
           <a href={m.apple} className="flex h-11 items-center justify-center gap-1 rounded-lg bg-navy text-cream">
@@ -228,6 +257,122 @@ function RoundCard({
     </Card>
   );
 }
+
+/** Slim score button that leads Home once scoring is under way. Before my group tees off it also shows my tee time. */
+function ScoreBar({ group, holesIn, now }: { group: Group; holesIn: number; now: number }) {
+  const mins = group.tee_time ? Math.round((new Date(group.tee_time).getTime() - now) / 60000) : null;
+  const waiting = holesIn === 0 && mins !== null && mins > 0;
+  return (
+    <Link href={`/score?group=${group.id}`} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-crimson px-4 text-lg font-semibold text-cream shadow-sm">
+      <PencilLine className="size-5 shrink-0" />
+      <span className="truncate">
+        {holesIn > 0 ? `Score my group · thru ${holesIn}` : waiting ? `You tee off ${clock(group.tee_time!)} · Score` : "Score my group"}
+      </span>
+    </Link>
+  );
+}
+
+/** Every group's live score in today's round: team to par on Friday, the match each group is on Saturday and Sunday. */
+function TodayBoard({ t, board, round, myGroupId }: { t: Tournament; board: LiveBoard; round: Round; myGroupId: string | null }) {
+  const team = (id: string) => t.teams.find((x) => x.id === id);
+  const groupOrder = t.groups.filter((g) => g.round_id === round.id).sort((a, b) => (a.tee_time ?? "").localeCompare(b.tee_time ?? "") || a.name.localeCompare(b.name));
+  const title = (
+    <div className="flex items-center justify-between">
+      <SectionTitle>Today&apos;s round</SectionTitle>
+      <span className="flex items-center text-sm font-semibold text-navy">
+        All matches <ChevronRight className="size-4" />
+      </span>
+    </div>
+  );
+
+  if (round.format === "team_scramble") {
+    if (!board.friday) return null;
+    const myTeam = myGroupId ? t.players.find((p) => p.group_id === myGroupId)?.team_id : null;
+    return (
+      <Link href="/leaderboard" className="block">
+        <Card>
+          {title}
+          <div className="mt-2 divide-y divide-navy/5">
+            {board.friday.standings.map((s) => {
+              const tm = team(s.teamId);
+              return (
+                <div key={s.teamId} className={`flex items-center gap-3 rounded-lg px-2 py-2 ${s.teamId === myTeam ? "bg-parchment" : ""}`}>
+                  <span className="w-7 text-base font-bold text-ink/70">{s.tied ? `T${s.position}` : s.position}</span>
+                  <TeamLogo team={tm} size={28} placeholder />
+                  <span className="min-w-0 flex-1 truncate text-base font-semibold">{tm?.name}</span>
+                  <span className="text-right">
+                    <span className="font-display text-2xl leading-none text-navy">{s.holesPlayed ? toPar(s.toPar) : "–"}</span>
+                    <span className="block text-[13px] text-ink/70">{s.holesPlayed === 18 ? "F" : s.holesPlayed ? `Thru ${s.holesPlayed}` : "Not started"}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </Link>
+    );
+  }
+
+  // Each group is shown on the six holes it's playing now (its first unfinished segment, or its last once done).
+  const today = board.matches.filter((m) => groupOrder.some((g) => g.id === m.groupId));
+  if (!today.length) return null;
+  const rows = groupOrder.flatMap((g) => {
+    const mine = today.filter((m) => m.groupId === g.id);
+    if (!mine.length) return [];
+    const open = mine.filter((m) => m.result.state !== "final").map((m) => m.match.segment);
+    const seg: Segment = open.length ? (Math.min(...open) as Segment) : (Math.max(...mine.map((m) => m.match.segment)) as Segment);
+    return mine.filter((m) => m.match.segment === seg).map((m) => ({ ...m, group: g }));
+  });
+  const nm = (ids: string[]) => ids.map((id) => shortName(t.golfers.find((g) => g.id === id), t.golfers)).join(" & ");
+
+  return (
+    <Link href="/leaderboard" className="block">
+      <Card>
+        {title}
+        <div className="mt-2 divide-y divide-navy/5">
+          {rows.map(({ match, result, group }) => {
+            const a = team(match.sideA.teamId);
+            const b = team(match.sideB.teamId);
+            const leadColor = result.margin > 0 ? a?.color : result.margin < 0 ? b?.color : undefined;
+            const status =
+              result.state === "not_started"
+                ? "–"
+                : result.state === "final"
+                  ? result.margin === 0
+                    ? "Halved"
+                    : `${Math.abs(result.margin)} UP · F`
+                  : result.margin === 0
+                    ? `AS thru ${result.holesPlayed}`
+                    : `${Math.abs(result.margin)} UP thru ${result.holesPlayed}`;
+            return (
+              <div key={match.id} className={`flex items-center gap-3 rounded-lg px-2 py-2 ${group.id === myGroupId ? "bg-parchment" : ""}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] text-ink/70">
+                    {group.name} · Holes {(match.segment - 1) * 6 + 1}–{match.segment * 6}
+                  </p>
+                  <p className={`truncate text-base ${result.margin > 0 ? "font-bold" : "font-semibold"}`}>
+                    <span style={{ color: a?.color }}>●</span> {nm(match.sideA.golferIds)}
+                  </p>
+                  <p className={`truncate text-base ${result.margin < 0 ? "font-bold" : "font-semibold"}`}>
+                    <span style={{ color: b?.color }}>●</span> {nm(match.sideB.golferIds)}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold whitespace-nowrap"
+                  style={leadColor ? { background: leadColor, color: textOn(leadColor) } : { background: "#e5e7eb", color: "#374151" }}
+                >
+                  {status}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </Link>
+  );
+}
+
+const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
 
 /** My mini-matches today with live status, the current one highlighted. */
 function MyMatches({ t, round, group, myId, title }: { t: Tournament; round: Round; group: Group; myId: string; title: string }) {
