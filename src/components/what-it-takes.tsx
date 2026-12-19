@@ -8,10 +8,10 @@ const TONE: Record<TeamScenario["kind"], string> = {
   leading: "text-navy/80",
   tied_lead: "text-navy/80",
   chasing: "text-navy/80",
-  long_shot: "text-ink/60",
-  waiting: "text-ink/60",
-  tiebreak: "text-ink/60",
-  eliminated: "text-ink/40",
+  long_shot: "text-ink/70",
+  waiting: "text-ink/70",
+  tiebreak: "text-ink/70",
+  eliminated: "text-ink/55",
 };
 
 /** The "what it takes" line under a team on the leaderboard. */
@@ -28,7 +28,7 @@ export function WhatItTakes({
   const won = scenario.kind === "champion" || scenario.kind === "clinched";
   return (
     <span className={`flex items-center gap-1 pl-5 text-[11px] leading-tight ${TONE[scenario.kind]} ${className}`}>
-      {won && <Trophy className="size-3 shrink-0" />}
+      {won && <Trophy className="size-3.5 shrink-0" />}
       {describeScenario(scenario, teamName)}
     </span>
   );
