@@ -91,7 +91,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
     if (r.decided && r.state === "in_progress" && !was.decided) {
       out.push({
         ref: `match:${m.id}:clinched`,
-        body: `🔒 ${w} clinch${verb(w) ? "es" : ""} ${holesLabel(m.segment)} against ${l}, ${Math.abs(r.margin)} UP with ${6 - r.holesPlayed} to play. Point to ${team(winA ? m.team_a_id : m.team_b_id)}.`,
+        body: `🔒 ${w} clinch${verb(w) ? "es" : ""} ${holesLabel(m.segment)} against ${l}, ${Math.abs(r.margin)}&${6 - r.holesPlayed}. Point to ${team(winA ? m.team_a_id : m.team_b_id)}.`,
       });
     }
     // A match clinched before its last hole already had its 🔒 post; don't announce the win again.

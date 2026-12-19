@@ -7,6 +7,8 @@ import { golferName, type Golfer } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 import { setViewAs, SPECTATOR, SPECTATOR_PREVIEW_ID } from "@/lib/view-as";
+import { useAsOf } from "@/lib/today";
+import { AsOfBanner } from "@/components/as-of";
 
 /** Admin-only: pick a roster golfer (or spectator) to preview the app as. */
 export function ViewAsPicker() {
@@ -67,22 +69,27 @@ export function ViewAsPicker() {
   );
 }
 
-/** Floating reminder shown on every page while previewing, with a one-tap way back. */
+/** Floating reminders shown on every page while previewing a golfer or a moment, each with a one-tap way back. */
 export function ViewAsBanner() {
   const me = useMe();
-  if (!me?.preview || !me.golfer) return null;
-  const who = me.golfer.id === SPECTATOR_PREVIEW_ID ? "a spectator" : golferName(me.golfer);
+  const asOf = useAsOf();
+  const viewing = !!me?.preview && !!me.golfer;
+  if (!viewing && asOf === null) return null;
+  const who = me?.golfer?.id === SPECTATOR_PREVIEW_ID ? "a spectator" : me?.golfer ? golferName(me.golfer) : "";
   return (
-    <div className="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.5rem)+4.25rem)] z-30 flex justify-center px-3">
-      <div className="flex max-w-md items-center gap-2 rounded-full bg-gold py-1.5 pr-1.5 pl-3 text-sm text-navy-deep shadow-lg">
-        <Eye className="size-4 shrink-0" />
-        <span className="min-w-0 truncate">
-          Viewing as <strong>{who}</strong> · preview only
-        </span>
-        <button onClick={() => setViewAs(null)} className="flex shrink-0 items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold text-cream">
-          <X className="size-3.5" /> Exit
-        </button>
-      </div>
+    <div className="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.5rem)+4.25rem)] z-30 flex flex-col items-center gap-1.5 px-3">
+      <AsOfBanner />
+      {viewing && (
+        <div className="flex max-w-md items-center gap-2 rounded-full bg-gold py-1.5 pr-1.5 pl-3 text-sm text-navy-deep shadow-lg">
+          <Eye className="size-4 shrink-0" />
+          <span className="min-w-0 truncate">
+            Viewing as <strong>{who}</strong> · preview only
+          </span>
+          <button onClick={() => setViewAs(null)} className="flex shrink-0 items-center gap-1 rounded-full bg-navy px-2.5 py-1 text-xs font-semibold text-cream">
+            <X className="size-3.5" /> Exit
+          </button>
+        </div>
+      )}
     </div>
   );
 }

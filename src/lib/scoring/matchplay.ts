@@ -57,6 +57,7 @@ export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchRes
   let halved = 0;
   let played = 0;
   let decidedAt: number | null = null;
+  let leadAtClinch = 0;
   const holeWinners: MiniMatchResult["holes"] = holes.map(() => null);
 
   for (const hole of holes) {
@@ -71,6 +72,7 @@ export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchRes
     played++;
     if (decidedAt === null && Math.abs(wonA - wonB) > holes.length - played) {
       decidedAt = played;
+      leadAtClinch = Math.abs(wonA - wonB);
     }
   }
 
@@ -94,29 +96,35 @@ export function scoreMiniMatch(match: MiniMatch, cards: SideCards): MiniMatchRes
     pointsA,
     pointsB,
     holes: holeWinners,
-    status: describe(state, margin, played, remaining, decidedAt, holes.length),
+    ...describe(state, margin, played, remaining, decidedAt, leadAtClinch, holes.length),
   };
 }
 
+/**
+ * Status in the words golfers use. A match decided early reads "Won 3&2" (3 up with 2 to
+ * play when it was clinched); since all 6 holes are still played, the finishing margin
+ * goes in the small note ("finished 4 UP").
+ */
 function describe(
   state: MiniMatchResult["state"],
   margin: number,
   played: number,
   remaining: number,
   decidedAt: number | null,
+  leadAtClinch: number,
   length: number,
-): string {
-  if (state === "not_started") return "Not started";
+): Pick<MiniMatchResult, "status" | "statusNote"> {
+  if (state === "not_started") return { status: "Not started" };
   const lead = Math.abs(margin);
+  const early = decidedAt !== null && decidedAt < length;
+  const shorthand = early ? `Won ${leadAtClinch}&${length - decidedAt}` : null;
   if (state === "final") {
-    if (margin === 0) return "Halved";
-    if (decidedAt !== null && decidedAt < length) {
-      return `Won ${lead} UP (clinched thru ${decidedAt})`;
-    }
-    return `Won ${lead} UP`;
+    if (margin === 0) return { status: "Halved" };
+    if (shorthand) return { status: shorthand, statusNote: lead === leadAtClinch ? undefined : `finished ${lead} UP` };
+    return { status: `Won ${lead} UP` };
   }
-  if (margin === 0) return `All Square thru ${played}`;
-  if (lead > remaining) return `${lead} UP thru ${played} (clinched)`;
-  if (lead === remaining) return `${lead} UP thru ${played} (dormie)`;
-  return `${lead} UP thru ${played}`;
+  if (shorthand) return { status: shorthand, statusNote: `${lead} UP thru ${played}, playing it out` };
+  if (margin === 0) return { status: `All Square thru ${played}` };
+  if (lead === remaining) return { status: `${lead} UP thru ${played} (dormie)` };
+  return { status: `${lead} UP thru ${played}` };
 }

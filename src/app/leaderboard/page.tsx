@@ -98,12 +98,15 @@ function DemoLeaderboard() {
                 <span className="min-w-0 truncate text-sm font-semibold">
                   {a.name} <span className="text-ink/40">vs</span> {b.name}
                 </span>
-                <span
-                  className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream"
-                  style={{ background: leader?.color ?? "#6b7280" }}
-                >
-                  {leader ? `${leader.name.split(" ")[0]} ` : ""}
-                  {result.status}
+                <span className="flex max-w-full flex-col items-end gap-0.5">
+                  <span
+                    className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream"
+                    style={{ background: leader?.color ?? "#6b7280" }}
+                  >
+                    {leader ? `${leader.name.split(" ")[0]} ` : ""}
+                    {leader ? result.status.replace(/^Won /, "won ") : result.status}
+                  </span>
+                  {result.statusNote && <span className="text-[11px] text-ink/60">{result.statusNote}</span>}
                 </span>
               </div>
               <div className="mt-2">

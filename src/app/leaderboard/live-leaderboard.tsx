@@ -8,15 +8,47 @@ import { WhatItTakes } from "@/components/what-it-takes";
 import { golferName, shortName } from "@/lib/db";
 import { computeBoard, useTournament, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, type Segment } from "@/lib/scoring";
+import { localDay, useNow } from "@/lib/today";
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
 type Tab = "friday" | "saturday" | "sunday" | "players";
+type Board = ReturnType<typeof computeBoard>;
+
+const TAB_FOR_FORMAT = { team_scramble: "friday", pairs_rotation: "saturday", singles_rotation: "sunday" } as const;
+
+/** Today's round, or once the trip has moved past it, the most recent one. */
+function currentRound(t: Tournament, today: string) {
+  const dated = t.rounds.filter((r) => r.play_date).sort((a, b) => a.play_date!.localeCompare(b.play_date!));
+  return dated.find((r) => r.play_date === today) ?? dated.filter((r) => r.play_date! < today).at(-1);
+}
+
+/** The six holes most groups are playing on a match day: each group is on its first unfinished match. */
+export function busiestSegment(board: Board, day: "saturday" | "sunday"): Segment {
+  const onSegment = new Map<string, Segment>();
+  const matches = board.matches.filter((m) => m.day === day).sort((a, b) => a.match.segment - b.match.segment);
+  for (const m of matches) {
+    if (!onSegment.has(m.groupId) && m.result.state !== "final") onSegment.set(m.groupId, m.match.segment);
+  }
+  const groups = new Set(matches.map((m) => m.groupId));
+  if (!groups.size) return 1;
+  if (!onSegment.size) return 3; // everyone has finished
+  const counts = [1, 2, 3].map((sg) => [...onSegment.values()].filter((v) => v === sg).length);
+  return (counts.indexOf(Math.max(...counts)) + 1) as Segment;
+}
+
+/** Live when the admin says so, or automatically once today's round has its first score. */
+export function roundIsLive(t: Tournament, today: string | null) {
+  return t.rounds.some(
+    (r) => r.status === "live" || (r.status === "scheduled" && today !== null && r.play_date === today && t.scores.some((s) => s.round_id === r.id)),
+  );
+}
 
 export function LiveLeaderboard() {
   const { t, board } = useTournament();
-  const [tab, setTab] = useState<Tab>("friday");
-  const [segment, setSegment] = useState<Segment>(1);
+  const now = useNow();
+  const [pickedTab, setTab] = useState<Tab | null>(null);
+  const [pickedSegment, setSegment] = useState<Segment | null>(null);
 
   if (t === undefined) {
     return (
@@ -28,7 +60,11 @@ export function LiveLeaderboard() {
   if (!t || !board) return <p className="px-5 py-8 text-center text-ink/60">No active trip.</p>;
 
   const team = (id: string) => t.teams.find((x) => x.id === id);
-  const live = t.rounds.some((r) => r.status === "live");
+  const today = now === null ? null : localDay(now);
+  const round = today ? currentRound(t, today) : undefined;
+  const tab: Tab = pickedTab ?? (round ? TAB_FOR_FORMAT[round.format] : "friday");
+  const segment: Segment = pickedSegment ?? busiestSegment(board, "sunday");
+  const live = roundIsLive(t, today);
 
   return (
     <div className="space-y-5 px-4 py-5">
@@ -122,9 +158,12 @@ export function LiveLeaderboard() {
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                     <HoleStrip holes={result.holes} colorA={a?.color ?? "#999"} colorB={b?.color ?? "#999"} />
-                    <span className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream" style={{ background: leader?.t?.color ?? "#6b7280" }}>
-                      {leader ? `${leader.n} ` : ""}
-                      {result.status}
+                    <span className="flex max-w-full flex-col items-end gap-0.5">
+                      <span className="max-w-full rounded-full px-2 py-0.5 text-xs font-semibold text-cream" style={{ background: leader?.t?.color ?? "#6b7280" }}>
+                        {leader ? `${leader.n} ` : ""}
+                        {leader ? result.status.replace(/^Won /, "won ") : result.status}
+                      </span>
+                      {result.statusNote && <span className="text-[11px] text-ink/60">{result.statusNote}</span>}
                     </span>
                   </div>
                 </div>
@@ -156,7 +195,7 @@ export function LiveLeaderboard() {
   );
 }
 
-function FridayBoard({ t, board }: { t: Tournament; board: ReturnType<typeof computeBoard> }) {
+function FridayBoard({ t, board }: { t: Tournament; board: Board }) {
   if (!board.friday) return <p className="text-center text-sm text-ink/50">Friday groups haven&apos;t been set yet.</p>;
   return (
     <div className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
