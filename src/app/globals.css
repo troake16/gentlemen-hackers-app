@@ -37,3 +37,13 @@ body {
 .pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+
+/* Navy behind the status bar / Safari top edge. See layout.tsx. */
+.status-bar-fill {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: max(env(safe-area-inset-top), 1px);
+  background: var(--color-navy);
+  pointer-events: none;
+}
