@@ -7,6 +7,7 @@ import { coursePhotos } from "@/lib/storage";
 import { ACTIVE_TRIP } from "@/lib/trip";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { TripSchedule } from "./trip-schedule";
+import { tripLogo } from "@/lib/trip-logo";
 
 export const metadata: Metadata = { title: "Trip" };
 
@@ -18,7 +19,7 @@ const maps = (q: string) => ({
 export default function TripPage() {
   return (
     <div>
-      <PageHeader title={`${ACTIVE_TRIP.year} Trip`} subtitle={ACTIVE_TRIP.name} />
+      <PageHeader title={`${ACTIVE_TRIP.year} Trip`} subtitle={ACTIVE_TRIP.name} logo={tripLogo(ACTIVE_TRIP.year)} />
       <div className="px-4 pt-5">
         <Link href="/trip/rules" className="flex items-center gap-3 rounded-xl bg-navy px-4 py-3 font-semibold text-cream">
           <BookOpen className="size-5" /> <span className="flex-1">Rule Book</span> <ChevronRight className="size-5" />

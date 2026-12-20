@@ -12,6 +12,7 @@ import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
 import { PushCard } from "@/components/push-card";
 import { TiltCrest } from "@/components/tilt-crest";
 import { TripHero } from "@/components/trip-hero";
+import { tripLogo } from "@/lib/trip-logo";
 import { golferName, ROUND_DAYS, shortName, teamLabel, type CoursePhoto, type Group, type Round } from "@/lib/db";
 import { useClubData } from "@/lib/history";
 import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
@@ -148,7 +149,7 @@ function TodayHeader({ t, round, doneForDay, live }: { t: Tournament; round: Rou
   return (
     <section className="pt-safe bg-navy text-cream">
       <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <Image src="/brand/crest.png" alt="" width={56} height={56} className="drop-shadow" />
+        <Image src={tripLogo(t.trip.year)} alt="" width={56} height={56} className="drop-shadow" />
         <div className="min-w-0">
           <p className="text-sm font-semibold tracking-[0.2em] text-cream/75 uppercase">
             {t.trip.year} · {doneForDay && round ? `Up next: ${day?.label}` : day ? `${day.label} · Round ${round!.day_number}` : t.trip.name}
