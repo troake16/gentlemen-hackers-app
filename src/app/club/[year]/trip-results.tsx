@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { tripLogo } from "@/components/trip-archive";
+import { tripLogo } from "@/lib/trip-logo";
 import { TeamLogo } from "@/components/team-logo";
 import { TripPhotos } from "@/components/trip-photos";
 import { isFoundingTrip } from "@/lib/founding";
