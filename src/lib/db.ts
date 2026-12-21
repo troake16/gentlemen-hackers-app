@@ -70,6 +70,12 @@ export interface TeamMember {
   trip_id: string;
 }
 
+/** A golfer coming on the trip. He's a free agent until a TeamMember row puts him on a team. */
+export interface FreeAgent {
+  trip_id: string;
+  golfer_id: string;
+}
+
 export const golferName = (g: Pick<Golfer, "first_name" | "last_name" | "nickname">) =>
   [g.first_name, g.last_name].filter(Boolean).join(" ") || g.nickname || "Unnamed golfer";
 
