@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let previewing = false;
 vi.mock("@/lib/view-as", () => ({ isPreviewing: () => previewing, PREVIEW_BLOCKED: "blocked" }));
 
+let practicing = false;
+vi.mock("@/lib/practice", async (original) => ({ ...(await original<typeof import("@/lib/practice")>()), isPracticing: () => practicing }));
+
 const { guardWrites } = await import("./client");
 
 type Result = { data: unknown; error: { message: string } | null };
@@ -26,6 +29,7 @@ function fakeClient() {
 describe("preview write guard", () => {
   beforeEach(() => {
     previewing = false;
+    practicing = false;
   });
 
   it("passes everything through when not previewing", async () => {
@@ -46,5 +50,15 @@ describe("preview write guard", () => {
     expect((await client.rpc("reset")).error?.message).toBe("blocked");
     expect((await client.storage.from("avatars").upload()).error?.message).toBe("blocked");
     expect(calls).toEqual([]);
+  });
+
+  it("only blocks club-wide writes while practicing", async () => {
+    practicing = true;
+    const { client, calls } = fakeClient();
+    expect((await client.from("golfers").update().eq()).error?.message).toMatch(/practice mode/);
+    expect((await client.storage.from("avatars").upload()).error?.message).toMatch(/practice mode/);
+    await client.from("hole_scores").insert();
+    await client.rpc("reset");
+    expect(calls).toEqual(["insert hole_scores", "rpc reset"]);
   });
 });

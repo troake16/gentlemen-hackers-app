@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Admin · Courses" };
 
 export default function Page() {
   return (
-    <AdminPage title="Courses">
+    <AdminPage title="Courses" realOnly>
       <CoursesAdmin />
     </AdminPage>
   );

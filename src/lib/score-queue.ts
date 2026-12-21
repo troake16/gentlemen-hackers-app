@@ -1,5 +1,6 @@
 "use client";
 
+import { practiceKey } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { isPreviewing, PREVIEW_BLOCKED } from "@/lib/view-as";
@@ -20,14 +21,14 @@ const EVENT = "ghgc:pending-scores";
 export function pendingScores(): ScoreWrite[] {
   if (typeof localStorage === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return JSON.parse(localStorage.getItem(practiceKey(KEY)) ?? "[]");
   } catch {
     return [];
   }
 }
 
 function store(rows: ScoreWrite[]) {
-  localStorage.setItem(KEY, JSON.stringify(rows));
+  localStorage.setItem(practiceKey(KEY), JSON.stringify(rows));
   window.dispatchEvent(new Event(EVENT));
 }
 

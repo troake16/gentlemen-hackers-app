@@ -22,6 +22,7 @@ import {
 import { buildSaturdayMatches, buildSundayMatches, FORMAT_LABEL, type MiniMatch } from "@/lib/scoring";
 import { buildComboTee, comboTeeName, sharedTeeNames } from "@/lib/nines";
 import { computeBoard } from "@/lib/live";
+import { editableTrips } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 
 const toLocalInput = (iso: string | null) => {
@@ -101,7 +102,7 @@ export function RoundsAdmin() {
         supabase.from("tees").select("*").order("name"),
         supabase.from("course_nines").select("*").order("sort"),
       ]);
-      const list = (t as Trip[]) ?? [];
+      const list = editableTrips((t as Trip[]) ?? []);
       setTrips(list);
       setGolfers((g as Golfer[]) ?? []);
       setCourses((c as Course[]) ?? []);

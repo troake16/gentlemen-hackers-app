@@ -41,3 +41,12 @@ Then add yourself as admin:
 insert into golfers (email, role, first_name, last_name) values ('you@example.com', 'admin', 'First', 'Last');
 ```
 Anyone whose email is in `golfers` can sign in; signing in links their account automatically.
+
+## Practice mode and test builds
+Admin > Practice mode swaps the active trip for a hidden copy (`trips.is_practice`) that only the admin can
+see or change. Scores, rosters and Clubhouse posts made there stay there, and nothing is pushed to phones.
+- The app sends an `x-practice: 1` header while it's on (`src/lib/practice.ts`); restrictive RLS policies in
+  `supabase/migrations/20261222000100_practice_mode.sql` do the separating.
+- A new table that belongs to a trip must be added to the policy list in that migration's pattern.
+- Vercel previews use the same database, so test a branch by opening its preview and going to practice mode.
+  Database changes still reach everyone: keep them additive.

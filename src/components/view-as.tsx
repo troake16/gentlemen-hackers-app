@@ -7,8 +7,8 @@ import { golferName, type Golfer } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 import { setViewAs, SPECTATOR, SPECTATOR_PREVIEW_ID } from "@/lib/view-as";
-import { useAsOf } from "@/lib/today";
 import { AsOfBanner } from "@/components/as-of";
+import { PracticeBanner } from "@/components/practice";
 
 /** Admin-only: pick a roster golfer (or spectator) to preview the app as. */
 export function ViewAsPicker() {
@@ -69,15 +69,14 @@ export function ViewAsPicker() {
   );
 }
 
-/** Floating reminders shown on every page while previewing a golfer or a moment, each with a one-tap way back. */
+/** Floating reminders shown on every page while practicing or previewing a golfer or a moment, each with a one-tap way back. */
 export function ViewAsBanner() {
   const me = useMe();
-  const asOf = useAsOf();
   const viewing = !!me?.preview && !!me.golfer;
-  if (!viewing && asOf === null) return null;
   const who = me?.golfer?.id === SPECTATOR_PREVIEW_ID ? "a spectator" : me?.golfer ? golferName(me.golfer) : "";
   return (
-    <div className="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.5rem)+4.25rem)] z-30 flex flex-col items-center gap-1.5 px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.5rem)+4.25rem)] z-30 flex flex-col items-center gap-1.5 px-3 *:pointer-events-auto">
+      <PracticeBanner />
       <AsOfBanner />
       {viewing && (
         <div className="flex max-w-md items-center gap-2 rounded-full bg-gold py-1.5 pr-1.5 pl-3 text-sm text-navy-deep shadow-lg">
