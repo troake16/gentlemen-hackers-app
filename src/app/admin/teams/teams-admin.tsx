@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { ImageUp, Plus, Shield, Trash2 } from "lucide-react";
+import { ImageUp, Plus, Shield, Trash2, X } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
+import { golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { teamLogoUrl } from "@/lib/storage";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -15,6 +15,7 @@ export function TeamsAdmin() {
   const [tripId, setTripId] = useState<string>("");
   const [teams, setTeams] = useState<Team[]>([]);
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [freeRows, setFreeRows] = useState<FreeAgent[]>([]);
   const [golfers, setGolfers] = useState<Golfer[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
@@ -36,12 +37,14 @@ export function TeamsAdmin() {
   const load = useCallback(async () => {
     if (!tripId) return;
     const supabase = getSupabase();
-    const [{ data: t }, { data: m }] = await Promise.all([
+    const [{ data: t }, { data: m }, { data: f }] = await Promise.all([
       supabase.from("teams").select("*").eq("trip_id", tripId).order("name"),
       supabase.from("team_members").select("*").eq("trip_id", tripId),
+      supabase.from("trip_free_agents").select("*").eq("trip_id", tripId),
     ]);
     setTeams((t as Team[]) ?? []);
     setMembers((m as TeamMember[]) ?? []);
+    setFreeRows((f as FreeAgent[]) ?? []);
   }, [tripId]);
 
   useEffect(() => {
@@ -50,7 +53,10 @@ export function TeamsAdmin() {
   }, [load]);
 
   const assigned = useMemo(() => new Map(members.map((m) => [m.golfer_id, m.team_id])), [members]);
-  const unassigned = golfers.filter((g) => g.active && !assigned.has(g.id));
+  const coming = useMemo(() => new Set(freeRows.map((f) => f.golfer_id)), [freeRows]);
+  const freeAgents = golfers.filter((g) => coming.has(g.id) && !assigned.has(g.id));
+  const others = golfers.filter((g) => g.active && !coming.has(g.id) && !assigned.has(g.id));
+  const isActiveTrip = trips.find((t) => t.id === tripId)?.is_active ?? false;
 
   async function run(op: PromiseLike<{ error: { message: string } | null }>) {
     setError(null);
@@ -77,13 +83,23 @@ export function TeamsAdmin() {
       </Field>
       <ErrorText error={error} />
 
+      {isActiveTrip && (
+        <FreeAgentsCard
+          freeAgents={freeAgents}
+          others={others}
+          onAdd={(golferId) => run(supabase.from("trip_free_agents").upsert({ trip_id: tripId, golfer_id: golferId }))}
+          onRemove={(golferId) => run(supabase.from("trip_free_agents").delete().eq("trip_id", tripId).eq("golfer_id", golferId))}
+        />
+      )}
+
       {teams.map((team) => (
         <TeamCard
           key={team.id}
           team={team}
           version={version}
           roster={golfers.filter((g) => assigned.get(g.id) === team.id)}
-          available={unassigned}
+          freeAgents={freeAgents}
+          others={others}
           onSave={(patch) => run(supabase.from("teams").update(patch).eq("id", team.id))}
           onDelete={() => {
             if (confirmDelete(team.name)) run(supabase.from("teams").delete().eq("id", team.id));
@@ -101,9 +117,9 @@ export function TeamsAdmin() {
       <Button variant="ghost" onClick={addTeam} className="w-full" disabled={!tripId}>
         <Plus className="size-4" /> Add team
       </Button>
-      {unassigned.length > 0 && teams.length > 0 && (
+      {!isActiveTrip && others.length > 0 && teams.length > 0 && (
         <p className="text-xs text-ink/50">
-          Not on a team this year: {unassigned.map(golferName).join(", ")}
+          Not on a team this year: {others.map(golferName).join(", ")}
         </p>
       )}
     </div>
@@ -115,11 +131,65 @@ function confirmDelete(name: string) {
   return typeof window !== "undefined" && window.confirm(`Delete ${name} and its roster for this trip?`);
 }
 
+/** Golfers coming on the trip who aren't on a team yet. They count on the Trip Checklist. */
+function FreeAgentsCard({
+  freeAgents,
+  others,
+  onAdd,
+  onRemove,
+}: {
+  freeAgents: Golfer[];
+  others: Golfer[];
+  onAdd: (golferId: string) => void;
+  onRemove: (golferId: string) => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-navy/10 border-t-4 border-t-ink/30 bg-white p-4 shadow-sm">
+      <div>
+        <h2 className="font-semibold text-navy">Free Agents ({freeAgents.length})</h2>
+        <p className="text-sm text-ink/60">Coming on the trip, not on a team yet. They show up on the Trip Checklist.</p>
+      </div>
+      {freeAgents.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {freeAgents.map((g) => (
+            <button
+              key={g.id}
+              onClick={() => onRemove(g.id)}
+              aria-label={`Remove ${golferName(g)} from free agents`}
+              className="flex items-center gap-1 rounded-full bg-navy px-3 py-1.5 text-sm font-medium text-cream"
+            >
+              {golferName(g)} <X className="size-3.5" />
+            </button>
+          ))}
+        </div>
+      )}
+      {others.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold tracking-wider text-navy/70 uppercase">Tap to add</p>
+          <div className="flex flex-wrap gap-2">
+            {others.map((g) => (
+              <button
+                key={g.id}
+                onClick={() => onAdd(g.id)}
+                aria-label={`Add ${golferName(g)} as a free agent`}
+                className="flex items-center gap-1 rounded-full border border-navy/20 px-3 py-1.5 text-sm font-medium text-navy"
+              >
+                <Plus className="size-3.5" /> {golferName(g)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TeamCard({
   team,
   version,
   roster,
-  available,
+  freeAgents,
+  others,
   onSave,
   onDelete,
   onAdd,
@@ -130,7 +200,8 @@ function TeamCard({
   team: Team;
   version: number;
   roster: Golfer[];
-  available: Golfer[];
+  freeAgents: Golfer[];
+  others: Golfer[];
   onSave: (patch: Partial<Team>) => void;
   onDelete: () => void;
   onAdd: (golferId: string) => void;
@@ -220,14 +291,27 @@ function TeamCard({
             </li>
           ))}
         </ul>
-        {available.length > 0 && (
+        {freeAgents.length + others.length > 0 && (
           <select className={`${inputCls} mt-2 text-sm`} value="" onChange={(e) => e.target.value && onAdd(e.target.value)}>
             <option value="">+ Add golfer to {team.name}</option>
-            {available.map((g) => (
-              <option key={g.id} value={g.id}>
-                {golferName(g)}
-              </option>
-            ))}
+            {freeAgents.length > 0 && (
+              <optgroup label="Free agents">
+                {freeAgents.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {golferName(g)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {others.length > 0 && (
+              <optgroup label="Other golfers">
+                {others.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {golferName(g)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         )}
       </div>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
-import { shortName, type Golfer, type TeamMember } from "@/lib/db";
+import { shortName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useActiveTrip } from "@/lib/use-active-trip";
 import { useMe } from "@/lib/use-me";
@@ -32,11 +32,13 @@ export function ChecklistCard() {
   const load = useCallback(async () => {
     if (!trip) return;
     const supabase = getSupabase();
-    const [{ data: it }, { data: members }] = await Promise.all([
+    const [{ data: it }, { data: members }, { data: free }] = await Promise.all([
       supabase.from("checklist_items").select("*").eq("trip_id", trip.id).order("sort"),
       supabase.from("team_members").select("*").eq("trip_id", trip.id),
+      supabase.from("trip_free_agents").select("*").eq("trip_id", trip.id),
     ]);
-    const ids = ((members as TeamMember[]) ?? []).map((m) => m.golfer_id);
+    // Everyone coming: drafted golfers plus free agents not on a team yet.
+    const ids = [...new Set([...((members as TeamMember[]) ?? []), ...((free as FreeAgent[]) ?? [])].map((m) => m.golfer_id))];
     const itemIds = ((it as Item[]) ?? []).map((i) => i.id);
     const [{ data: st }, { data: gs }] = await Promise.all([
       supabase.from("checklist_status").select("*").in("item_id", itemIds),
