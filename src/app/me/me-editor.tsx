@@ -2,14 +2,13 @@
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import Link from "next/link";
-import { Camera, Loader2, Plus, Trash2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import type { Golfer, ProfileLink } from "@/lib/db";
+import type { Golfer } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 
-const PRESETS = ["GHIN", "18Birdies", "The Grint", "Instagram"];
 const OUT = 512; // saved avatar size (px)
 const VIEW = 260; // crop preview size (px)
 
@@ -17,7 +16,6 @@ export function MeEditor() {
   const me = useMe();
   const [g, setG] = useState<Golfer | null>(null);
   const [tagline, setTagline] = useState("");
-  const [links, setLinks] = useState<ProfileLink[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +33,6 @@ export function MeEditor() {
         const row = data as Golfer;
         setG(row);
         setTagline(row.tagline ?? "");
-        setLinks(Array.isArray(row.links) ? row.links : []);
       });
   }, [me]);
 
@@ -65,15 +62,10 @@ export function MeEditor() {
       }
       avatar_path = path;
     }
-    const cleanLinks = links
-      .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
-      .filter((l) => l.label && l.url)
-      .map((l) => ({ ...l, url: /^https?:\/\//.test(l.url) ? l.url : `https://${l.url}` }));
-    const { error } = await supabase.from("golfers").update({ tagline: tagline.trim() || null, links: cleanLinks, avatar_path }).eq("id", g.id);
+    const { error } = await supabase.from("golfers").update({ tagline: tagline.trim() || null, avatar_path }).eq("id", g.id);
     setBusy(false);
     if (error) return setError(error.message);
-    setG({ ...g, avatar_path, tagline, links: cleanLinks });
-    setLinks(cleanLinks);
+    setG({ ...g, avatar_path, tagline });
     setFile(null);
     setSaved(true);
   }
@@ -96,42 +88,6 @@ export function MeEditor() {
       <Field label="Tagline / quote">
         <input className={inputCls} value={tagline} maxLength={140} onChange={(e) => setTagline(e.target.value)} placeholder="Say something you'll regret" />
       </Field>
-
-      <div>
-        <p className="mb-1 text-xs font-semibold tracking-wider text-navy/70 uppercase">Links</p>
-        <div className="space-y-2">
-          {links.map((l, i) => (
-            <div key={i} className="flex gap-2">
-              <input
-                className={`${inputCls} w-28 text-sm`}
-                value={l.label}
-                placeholder="Label"
-                onChange={(e) => setLinks((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))}
-              />
-              <input
-                className={`${inputCls} flex-1 text-sm`}
-                value={l.url}
-                placeholder="https://…"
-                inputMode="url"
-                onChange={(e) => setLinks((x) => x.map((y, j) => (j === i ? { ...y, url: e.target.value } : y)))}
-              />
-              <button aria-label="Remove link" onClick={() => setLinks((x) => x.filter((_, j) => j !== i))} className="text-crimson">
-                <Trash2 className="size-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {PRESETS.filter((p) => !links.some((l) => l.label === p)).map((p) => (
-            <button key={p} onClick={() => setLinks((x) => [...x, { label: p, url: "" }])} className="flex items-center gap-0.5 rounded-full bg-parchment px-2.5 py-1 text-xs font-semibold text-navy">
-              <Plus className="size-3" /> {p}
-            </button>
-          ))}
-          <button onClick={() => setLinks((x) => [...x, { label: "", url: "" }])} className="flex items-center gap-0.5 rounded-full bg-parchment px-2.5 py-1 text-xs font-semibold text-navy">
-            <Plus className="size-3" /> Custom
-          </button>
-        </div>
-      </div>
 
       {g.bio && (
         <div>

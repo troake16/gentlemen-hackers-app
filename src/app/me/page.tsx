@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "My Profile" };
 export default function MePage() {
   return (
     <div>
-      <PageHeader title="My Profile" subtitle="Photo, tagline and links" />
+      <PageHeader title="My Profile" subtitle="Photo and tagline" />
       <MeEditor />
     </div>
   );
