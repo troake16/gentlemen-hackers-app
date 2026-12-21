@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronLeft, ExternalLink, Loader2, Medal, Star, Trophy } from "lucide-react";
+import { ChevronLeft, Loader2, Medal, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { TeamLogo } from "@/components/team-logo";
 import { golferName } from "@/lib/db";
@@ -41,7 +41,6 @@ export function GolferProfile() {
     .filter((x) => x.opp)
     .sort((a, b) => b.r.w + b.r.l + b.r.h - (a.r.w + a.r.l + a.r.h));
   const founder = originalSix(d).has(g.id);
-  const links = Array.isArray(g.links) ? g.links : [];
 
   return (
     <div>
@@ -113,19 +112,9 @@ export function GolferProfile() {
         {g.tagline && <blockquote className="rounded-xl bg-parchment p-4 text-lg italic">&ldquo;{g.tagline}&rdquo;</blockquote>}
         {g.bio && <p className="leading-relaxed text-ink/80">{g.bio}</p>}
 
-        {links.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {links.map((l) => (
-              <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 rounded-lg border border-navy/30 px-3 py-1.5 text-sm font-semibold text-navy">
-                {l.label} <ExternalLink className="size-3.5" />
-              </a>
-            ))}
-          </div>
-        )}
-
         {me?.golfer?.id === g.id && (
           <Link href="/me" className="block rounded-lg bg-navy py-2 text-center text-sm font-semibold text-cream">
-            Edit my photo, tagline and links
+            Edit my photo and tagline
           </Link>
         )}
 

@@ -17,7 +17,6 @@ const EMPTY: Omit<Golfer, "id" | "user_id"> = {
   avatar_path: null,
   first_year: null,
   active: true,
-  links: [],
 };
 
 export function GolfersAdmin() {

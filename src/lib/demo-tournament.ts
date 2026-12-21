@@ -67,7 +67,6 @@ export function demoTournament(): Tournament {
       avatar_path: null,
       first_year: 2016,
       active: true,
-      links: [],
     })),
   );
   const members: TeamMember[] = TEAMS.flatMap(([, , names], i) => names.map((last) => ({ team_id: `t${i + 1}`, golfer_id: `g-${last.toLowerCase()}`, trip_id: trip.id })));
