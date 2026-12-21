@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DEMO_ME_ID } from "@/lib/demo-tournament";
+import { isPracticing, setPracticing } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { setViewAs, SPECTATOR, SPECTATOR_PREVIEW_ID, useViewAs } from "@/lib/view-as";
@@ -40,6 +41,8 @@ export function useMe() {
       }
       const golfer = (await supabase.from("golfers").select(COLUMNS).eq("user_id", data.user.id).maybeSingle()).data as MeGolfer | null;
       const email = data.user.email ?? "";
+      // Practice mode is for the admin; the database ignores it for anyone else.
+      if (golfer && golfer.role !== "admin" && isPracticing()) setPracticing(false);
       if (viewAs && golfer?.role === "admin") {
         const target =
           viewAs === SPECTATOR ? PREVIEW_SPECTATOR : ((await supabase.from("golfers").select(COLUMNS).eq("id", viewAs).maybeSingle()).data as MeGolfer | null);

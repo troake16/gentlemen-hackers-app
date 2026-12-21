@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Settings, ShieldCheck } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
+import { setPracticing } from "@/lib/practice";
 import { useMe } from "@/lib/use-me";
 import { setViewAs, SPECTATOR_PREVIEW_ID } from "@/lib/view-as";
 import { ViewAsPicker } from "@/components/view-as";
@@ -16,6 +17,7 @@ export function AccountCard() {
 
   async function signOut() {
     setViewAs(null);
+    setPracticing(false);
     await getSupabase().auth.signOut();
     router.replace("/login");
   }

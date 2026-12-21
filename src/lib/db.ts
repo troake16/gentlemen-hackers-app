@@ -39,6 +39,8 @@ export interface Trip {
   end_date: string | null;
   first_tee_at: string | null;
   is_active: boolean;
+  /** The admin's hidden practice copy. Missing before the practice-mode migration. */
+  is_practice?: boolean;
   lodging: { name?: string; address?: string; notes?: string };
   rules_md: string | null;
   champion_team_name: string | null;

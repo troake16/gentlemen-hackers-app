@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
+import { usePracticing } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 
 type Level = "scores" | "matchups" | "everything";
@@ -13,6 +14,7 @@ const LEVELS: { id: Level; label: string; desc: string }[] = [
 ];
 
 export function ResetAdmin() {
+  const practicing = usePracticing();
   const [level, setLevel] = useState<Level>("scores");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,8 +41,16 @@ export function ResetAdmin() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink/70">
-        For testing the live trip. This only touches the <strong>current (active) trip</strong>. Past trips, the archive, titles and MVPs can&apos;t be
-        affected. There is no undo.
+        {practicing ? (
+          <>
+            You&apos;re in practice mode, so this only clears the <strong>practice trip</strong>. The real trip isn&apos;t touched.
+          </>
+        ) : (
+          <>
+            This clears the <strong>real, current trip</strong> for everyone. To test privately, use practice mode instead. Past trips, the archive, titles and
+            MVPs can&apos;t be affected. There is no undo.
+          </>
+        )}
       </p>
       <div className="space-y-2">
         {LEVELS.map((l) => (

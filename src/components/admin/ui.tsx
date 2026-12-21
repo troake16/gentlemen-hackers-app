@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChevronLeft, Loader2 } from "lucide-react";
+import { PRACTICE_BLOCKED, usePracticing } from "@/lib/practice";
 import { useMe } from "@/lib/use-me";
 
 export const inputCls =
@@ -40,9 +41,10 @@ export function Button({
   );
 }
 
-/** Header + admin-only guard for every admin page. */
-export function AdminPage({ title, children }: { title: string; children: React.ReactNode }) {
+/** Header + admin-only guard for every admin page. `realOnly` pages edit club-wide data and are off in practice mode. */
+export function AdminPage({ title, realOnly, children }: { title: string; realOnly?: boolean; children: React.ReactNode }) {
   const me = useMe();
+  const practicing = usePracticing();
   return (
     <div>
       <header className="pt-safe bg-navy text-cream">
@@ -60,6 +62,8 @@ export function AdminPage({ title, children }: { title: string; children: React.
         </p>
       ) : me?.golfer?.role !== "admin" ? (
         <p className="px-5 py-10 text-center text-ink/60">Admins only.</p>
+      ) : realOnly && practicing ? (
+        <p className="px-5 py-10 text-center text-ink/60">{PRACTICE_BLOCKED}</p>
       ) : (
         <div className="px-4 py-5">{children}</div>
       )}

@@ -19,6 +19,7 @@ import {
 } from "@/lib/scoring";
 import type { Course, Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
 import { demoTournament } from "@/lib/demo-tournament";
+import { practiceKey } from "@/lib/practice";
 import { onQueueChange, pendingScores, subjectKey } from "@/lib/score-queue";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
@@ -118,7 +119,7 @@ const SNAPSHOT_KEY = "ghgc-tournament-snapshot";
 
 function readSnapshot(): { t: Tournament; at: number } | null {
   try {
-    const raw = localStorage.getItem(SNAPSHOT_KEY);
+    const raw = localStorage.getItem(practiceKey(SNAPSHOT_KEY));
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -154,7 +155,7 @@ export function useTournament() {
       const { data: trip, error } = await supabase.from("trips").select("*").eq("is_active", true).maybeSingle();
       if (error) throw error;
       if (!trip) {
-        localStorage.removeItem(SNAPSHOT_KEY);
+        localStorage.removeItem(practiceKey(SNAPSHOT_KEY));
         setOfflineSince(null);
         return setT(null);
       }
@@ -190,7 +191,7 @@ export function useTournament() {
         players: (players as GroupPlayer[]) ?? [],
       };
       try {
-        localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({ t: next, at: Date.now() }));
+        localStorage.setItem(practiceKey(SNAPSHOT_KEY), JSON.stringify({ t: next, at: Date.now() }));
       } catch {
         // Storage full or blocked: the live copy still works.
       }

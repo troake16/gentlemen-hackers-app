@@ -6,6 +6,7 @@ import { ImageUp, Plus, Shield, Trash2, X } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
 import { golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { teamLogoUrl } from "@/lib/storage";
+import { editableTrips } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 
 const PALETTE = ["#1b2a5c", "#b3202a", "#2f7d4a", "#c9a14a", "#3f9c8f", "#6b3fa0", "#e07a1f", "#141414"];
@@ -27,7 +28,7 @@ export function TeamsAdmin() {
         supabase.from("trips").select("*").order("year", { ascending: false }),
         supabase.from("golfers").select("*").order("last_name"),
       ]);
-      const list = (t as Trip[]) ?? [];
+      const list = editableTrips((t as Trip[]) ?? []);
       setTrips(list);
       setGolfers((g as Golfer[]) ?? []);
       setTripId((list.find((x) => x.is_active) ?? list[0])?.id ?? "");
