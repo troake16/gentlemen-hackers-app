@@ -56,3 +56,6 @@ export function buildSundayMatches(roundId: string, groupId: string, seeded: See
   }
   return matches;
 }
+
+/** Which six-hole match a hole belongs to: 1-6, 7-12 or 13-18. */
+export const segmentOf = (hole: number) => Math.ceil(hole / 6) as Segment;

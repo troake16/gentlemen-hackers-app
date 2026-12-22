@@ -7,7 +7,7 @@
  */
 import { shortName, teamLabel, type Round } from "@/lib/db";
 import { computeBoard, scoreBook, toMiniMatch, type Tournament } from "@/lib/live";
-import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch, type MiniMatchResult } from "@/lib/scoring";
+import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch, segmentOf, type MiniMatchResult } from "@/lib/scoring";
 
 export interface Moment {
   ref: string;
@@ -78,7 +78,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   }
 
   // Mini-matches on these holes: clinched early, or finished (comebacks and halves). One result post per match.
-  for (const m of t.matches.filter((x) => x.group_id === groupId && x.segment === Math.ceil(hole / 6))) {
+  for (const m of t.matches.filter((x) => x.group_id === groupId && x.segment === segmentOf(hole))) {
     const mm = toMiniMatch(m);
     const r = scoreMiniMatch(mm, resolveSideCards(mm, book));
     const was = scoreMiniMatch(mm, resolveSideCards(mm, prevBook));

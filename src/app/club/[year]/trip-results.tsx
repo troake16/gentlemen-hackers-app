@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { formatDate, toPar } from "@/lib/format";
 import { tripLogo } from "@/lib/trip-logo";
 import { TeamLogo } from "@/components/team-logo";
 import { TripPhotos } from "@/components/trip-photos";
@@ -295,10 +296,9 @@ function MatchSection({
                   const hl = s.details.holes_lost;
                   const sa = s.details.strokes;
                   const sb = s.details.opponent_strokes;
-                  const toPar = (n: unknown) => (Number(n) > 0 ? `+${n}` : Number(n) === 0 ? "E" : String(n));
                   const score =
                     sa != null && sb != null
-                      ? ` ${toPar(sa)} v ${toPar(sb)}`
+                      ? ` ${toPar(Number(sa))} v ${toPar(Number(sb))}`
                       : hw == null
                         ? ""
                         : s.outcome === "L"
@@ -337,5 +337,4 @@ function TeamDot({ team }: { team: Team | undefined }) {
   return <span className="size-2.5 shrink-0 rounded-full" style={{ background: team?.color ?? "#ccc" }} />;
 }
 
-const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
-const fmtDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const fmtDate = (s: string) => formatDate(s, { month: "short", day: "numeric", year: "numeric" });

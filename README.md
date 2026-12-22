@@ -21,9 +21,10 @@ Weekend tie-breakers: total points, then Sat/Sun match record, then holes won in
 The engine (`src/lib/scoring`) supports any even number of teams (e.g. 5 teams / 20 golfers).
 
 ## Layout
+- `src/lib/score-queue.ts` scores saved without signal; `QueueSender` in the layout sends them from any page
 - `src/lib/scoring/` pure, tested scoring engine (`npm test`)
 - `supabase/migrations/` database schema, row level security, realtime, storage buckets
-- `src/app/` pages: Home (countdown), Leaderboard, Trip, Clubhouse wall, Club (archive)
+- `src/app/` pages: Home, Leaderboard, Score, Trip, Clubhouse wall, Club (members, records, archive), Admin
 - `public/brand/` crest and past trip logos
 
 ## Local setup
@@ -32,7 +33,9 @@ npm install
 cp .env.example .env.local   # fill in Supabase keys
 npm run dev
 npm test
+npm run lint && npm run typecheck
 ```
+GitHub runs all of these plus a production build on every pull request (`.github/workflows/ci.yml`).
 
 ## Database
 Apply `supabase/migrations/*.sql` with the Supabase CLI (`supabase db push`) or paste into the SQL editor.

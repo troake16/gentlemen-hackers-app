@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Mail } from "lucide-react";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -9,8 +9,10 @@ import { getSupabase } from "@/lib/supabase/client";
  * Email one-time code sign-in. Typing the 6-digit code (instead of tapping a link)
  * keeps the session inside the installed home-screen app on iPhone.
  */
-export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
+export function LoginForm() {
   const router = useRouter();
+  // Set by /auth/confirm when a link from the email has expired or was opened in another browser.
+  const linkFailed = useSearchParams().get("error") === "link";
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");

@@ -8,13 +8,12 @@ import { StandingsBoard } from "@/components/standings-board";
 import { TeamLogo } from "@/components/team-logo";
 import { textOn } from "@/lib/color";
 import { golferName, shortName } from "@/lib/db";
+import { fmtPoints, toPar } from "@/lib/format";
 import { computeBoard, roundComplete, tripDecided, useTournament, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, type Segment } from "@/lib/scoring";
 import { localDay, useNow } from "@/lib/today";
 import { useMe } from "@/lib/use-me";
 
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
 type Tab = "friday" | "saturday" | "sunday" | "players";
 type Board = ReturnType<typeof computeBoard>;
 
@@ -154,7 +153,7 @@ export function LiveLeaderboard() {
                 <span className="text-[13px] text-ink/70">
                   {g.record.wins}-{g.record.losses}-{g.record.halves}
                 </span>
-                <span className="w-8 text-right font-display text-xl text-crimson">{fmt(g.points)}</span>
+                <span className="w-8 text-right font-display text-xl text-crimson">{fmtPoints(g.points)}</span>
               </div>
             );
           })}
@@ -179,7 +178,7 @@ function FridayBoard({ t, board }: { t: Tournament; board: Board }) {
               <span className="font-display text-2xl">{s.holesPlayed ? toPar(s.toPar) : "–"}</span>
               <span className="block text-[13px] text-ink/70">{s.holesPlayed === 18 ? "F" : s.holesPlayed ? `Thru ${s.holesPlayed}` : "Not started"}</span>
             </span>
-            <span className="w-10 text-right text-sm font-semibold text-crimson">{fmt(s.points)} pts</span>
+            <span className="w-10 text-right text-sm font-semibold text-crimson">{fmtPoints(s.points)} pts</span>
           </div>
         );
       })}

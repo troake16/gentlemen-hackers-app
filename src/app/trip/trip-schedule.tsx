@@ -4,17 +4,11 @@ import { useEffect, useState } from "react";
 import { Clock, Home, MapPin, Navigation } from "lucide-react";
 import { golferName, ROUND_DAYS, type Course, type Golfer, type Group, type GroupPlayer, type Round, type Team, type Tee, type Trip } from "@/lib/db";
 import { CoursePhotos } from "@/components/course-photos";
+import { formatDate, mapLinks } from "@/lib/format";
 import { coursePhotos } from "@/lib/storage";
+import { clock } from "@/lib/today";
 import { getSupabase } from "@/lib/supabase/client";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
-
-const maps = (q: string) => ({
-  apple: `https://maps.apple.com/?q=${encodeURIComponent(q)}`,
-  google: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
-});
-
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 
 interface Schedule {
   trip: Trip;
@@ -28,7 +22,7 @@ interface Schedule {
 }
 
 function MapButtons({ query }: { query: string }) {
-  const m = maps(query);
+  const m = mapLinks(query);
   return (
     <div className="mt-3 flex gap-2 text-sm font-semibold">
       <a href={m.apple} className="flex items-center gap-1 rounded-lg bg-navy px-3 py-2 text-cream">
@@ -99,7 +93,7 @@ export function TripSchedule() {
         const groups = s.groups.filter((g) => g.round_id === r.id);
         return (
           <div key={r.id} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
-            <CoursePhotos name={course?.name ?? "Course TBD"} photos={coursePhotos(course)} kicker={r.play_date ? date(r.play_date) : day?.label} />
+            <CoursePhotos name={course?.name ?? "Course TBD"} photos={coursePhotos(course)} kicker={r.play_date ? formatDate(r.play_date, { weekday: "long", month: "long", day: "numeric" }) : day?.label} />
             <div className="p-4">
               <p className="text-base font-semibold text-navy">
                 {day?.blurb}
@@ -115,7 +109,7 @@ export function TripSchedule() {
                     return (
                       <li key={g.id} className="rounded-lg bg-parchment/60 px-3 py-2">
                         <p className="flex items-center gap-1 text-sm font-semibold text-navy">
-                          <Clock className="size-3.5" /> {g.tee_time ? time(g.tee_time) : "Tee time TBD"} · {g.name}
+                          <Clock className="size-3.5" /> {g.tee_time ? clock(g.tee_time) : "Tee time TBD"} · {g.name}
                           {gTee && <span className="font-normal text-ink/50"> · {gTee.name}</span>}
                         </p>
                         {gp.length === 0 && <p className="text-sm text-ink/50">Players TBD</p>}
