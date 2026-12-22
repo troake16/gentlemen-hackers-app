@@ -5,9 +5,10 @@ import { useParams } from "next/navigation";
 import { ChevronLeft, Loader2, Medal, Star, Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { TeamLogo } from "@/components/team-logo";
+import { courseShortName, golferCourses } from "@/lib/course-stats";
 import { golferName } from "@/lib/db";
 import { FOUNDING_YEAR, originalSix } from "@/lib/founding";
-import { golferHistory, recPoints, recText, useClubData, type Rec } from "@/lib/history";
+import { golferHistory, recText, useClubData, type Rec } from "@/lib/history";
 import { useMe } from "@/lib/use-me";
 
 export function GolferProfile() {
@@ -40,6 +41,7 @@ export function GolferProfile() {
     })
     .filter((x) => x.opp)
     .sort((a, b) => b.r.w + b.r.l + b.r.h - (a.r.w + a.r.l + a.r.h));
+  const courses = golferCourses(d, g.id);
   const founder = originalSix(d).has(g.id);
 
   return (
@@ -134,6 +136,24 @@ export function GolferProfile() {
           </section>
         )}
 
+        {courses.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">By Course</h2>
+            <p className="text-xs text-ink/50">Saturday and Sunday matches at each course since {Math.min(...courses.flatMap((c) => c.years))}</p>
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {courses.map((c) => (
+                <li key={c.course} className="flex items-center gap-3 px-4 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{courseShortName(c.course)}</span>
+                    <span className="block text-[11px] text-ink/50">{c.years.join(", ")}</span>
+                  </span>
+                  <span className={`font-semibold ${recColor(c.rec)}`}>{recText(c.rec)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section>
           <h2 className="font-display text-2xl text-navy">Head-to-Head</h2>
           <p className="text-xs text-ink/50">All-time 6-hole matches against each golfer: Sunday singles plus Saturday 2v2</p>
@@ -151,7 +171,7 @@ export function GolferProfile() {
                         Singles {recText(sun)} · 2v2 {recText(sat)}
                       </span>
                     </span>
-                    <span className={`font-semibold ${recPoints(r) > (r.w + r.l + r.h) / 2 ? "text-green-700" : recPoints(r) < (r.w + r.l + r.h) / 2 ? "text-crimson" : "text-ink/60"}`}>
+                    <span className={`font-semibold ${recColor(r)}`}>
                       {recText(r)}
                     </span>
                   </Link>
@@ -164,6 +184,9 @@ export function GolferProfile() {
     </div>
   );
 }
+
+/** Green for a winning record, red for a losing one. */
+const recColor = (r: Rec) => (r.w > r.l ? "text-green-700" : r.w < r.l ? "text-crimson" : "text-ink/60");
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (

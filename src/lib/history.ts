@@ -31,6 +31,8 @@ export interface ClubData {
   groups: Group[];
   matches: MatchRow[];
   scores: HoleScoreRow[];
+  /** Course names, to place app rounds on a course. */
+  courses?: { id: string; name: string }[];
 }
 
 export interface Rec {
@@ -70,15 +72,15 @@ function finishedMatches(d: ClubData) {
 
 /** Finished 6-hole matches played in the app (finalized rounds only), with who won. */
 export function appMatchResults(d: ClubData) {
-  const out: { tripId: string; sideA: string[]; sideB: string[]; outcome: "A" | "B" | "H" }[] = [];
+  const out: { tripId: string; courseId: string | null; segment: number; sideA: string[]; sideB: string[]; outcome: "A" | "B" | "H" }[] = [];
   const byGroup = new Map<string, HoleScoreRow[]>();
   for (const s of d.scores) byGroup.set(s.group_id, [...(byGroup.get(s.group_id) ?? []), s]);
   for (const m of finishedMatches(d)) {
     const mm = toMiniMatch(m);
     const r = scoreMiniMatch(mm, resolveSideCards(mm, scoreBook(byGroup.get(m.group_id) ?? [])));
     if (r.state !== "final") continue;
-    const tripId = d.rounds.find((x) => x.id === m.round_id)?.trip_id ?? "";
-    out.push({ tripId, sideA: m.side_a, sideB: m.side_b, outcome: r.margin > 0 ? "A" : r.margin < 0 ? "B" : "H" });
+    const round = d.rounds.find((x) => x.id === m.round_id);
+    out.push({ tripId: round?.trip_id ?? "", courseId: round?.course_id ?? null, segment: m.segment, sideA: m.side_a, sideB: m.side_b, outcome: r.margin > 0 ? "A" : r.margin < 0 ? "B" : "H" });
   }
   return out;
 }
@@ -171,7 +173,7 @@ export function useClubData() {
     if (!SUPABASE_ENABLED) return;
     const s = getSupabase();
     (async () => {
-      const [golfers, trips, teams, members, awards, historic, rounds, groups, matches, scores] = await Promise.all([
+      const [golfers, trips, teams, members, awards, historic, rounds, groups, matches, scores, courses] = await Promise.all([
         s.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
         s.from("trips").select("*").order("year", { ascending: false }),
         s.from("teams").select("*"),
@@ -182,6 +184,7 @@ export function useClubData() {
         s.from("groups").select("*"),
         s.from("matches").select("*"),
         s.from("hole_scores").select("*"),
+        s.from("courses").select("id, name"),
       ]);
       setD({
         golfers: (golfers.data as Golfer[]) ?? [],
@@ -194,6 +197,7 @@ export function useClubData() {
         groups: (groups.data as Group[]) ?? [],
         matches: (matches.data as MatchRow[]) ?? [],
         scores: (scores.data as HoleScoreRow[]) ?? [],
+        courses: courses.data ?? [],
       });
     })();
   }, []);
