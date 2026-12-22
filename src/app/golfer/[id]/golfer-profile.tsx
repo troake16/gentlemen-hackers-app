@@ -136,24 +136,6 @@ export function GolferProfile() {
           </section>
         )}
 
-        {courses.length > 0 && (
-          <section>
-            <h2 className="font-display text-2xl text-navy">By Course</h2>
-            <p className="text-xs text-ink/50">Saturday and Sunday matches at each course since {Math.min(...courses.flatMap((c) => c.years))}</p>
-            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
-              {courses.map((c) => (
-                <li key={c.course} className="flex items-center gap-3 px-4 py-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block">{courseShortName(c.course)}</span>
-                    <span className="block text-[11px] text-ink/50">{c.years.join(", ")}</span>
-                  </span>
-                  <span className={`font-semibold ${recColor(c.rec)}`}>{recText(c.rec)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         <section>
           <h2 className="font-display text-2xl text-navy">Head-to-Head</h2>
           <p className="text-xs text-ink/50">All-time 6-hole matches against each golfer: Sunday singles plus Saturday 2v2</p>
@@ -180,6 +162,24 @@ export function GolferProfile() {
             </ul>
           )}
         </section>
+
+        {courses.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">By Course</h2>
+            <p className="text-xs text-ink/50">Saturday and Sunday matches at each course since {Math.min(...courses.flatMap((c) => c.years))}</p>
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {courses.map((c) => (
+                <li key={c.course} className="flex items-center gap-3 px-4 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{courseShortName(c.course)}</span>
+                    <span className="block text-[11px] text-ink/50">{c.years.join(", ")}</span>
+                  </span>
+                  <span className={`font-semibold ${recColor(c.rec)}`}>{recText(c.rec)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   );
