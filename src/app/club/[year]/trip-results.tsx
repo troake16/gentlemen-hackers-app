@@ -42,6 +42,7 @@ export function TripResults() {
   const teamByName = new Map(teams.map((t) => [t.name, t]));
   const hist = d.historic.filter((h) => h.trip_id === trip.id);
   const records = new Map(hist.filter((h) => h.kind === "team_record").map((h) => [h.team_name, h]));
+  const courses = hist.filter((h) => h.kind === "course").sort((a, b) => Number(a.value) - Number(b.value));
   const friday = hist.filter((h) => h.kind === "friday_scramble").sort((a, b) => Number(b.value) - Number(a.value));
   const pairs = groupMatches(hist.filter((h) => h.kind === "pairs_match"), true);
   const singles = groupMatches(hist.filter((h) => h.kind === "match"), false);
@@ -200,8 +201,25 @@ export function TripResults() {
 
         {trip.notes && (
           <section className="rounded-xl bg-parchment p-4">
-            <h2 className="text-xs font-semibold tracking-wider text-ink/60 uppercase">{founding ? "About this trip" : "About these results"}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-ink/80">{trip.notes}</p>
+            <h2 className="text-xs font-semibold tracking-wider text-ink/60 uppercase">About this trip</h2>
+            <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-ink/80">{trip.notes}</p>
+          </section>
+        )}
+
+        {courses.length > 0 && (
+          <section>
+            <h2 className="font-display text-2xl text-navy">Where We Played</h2>
+            <ul className="mt-2 divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white shadow-sm">
+              {courses.map((c) => (
+                <li key={c.id} className="flex items-center gap-3 px-4 py-2">
+                  <div className="w-20 shrink-0">
+                    <p className="text-sm font-semibold text-navy">{c.label}</p>
+                    <p className="text-xs text-ink/50">{formatDate(String(c.details.date), { month: "short", day: "numeric" })}</p>
+                  </div>
+                  <span className="flex-1">{String(c.details.course)}</span>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>
