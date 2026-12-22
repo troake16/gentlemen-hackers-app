@@ -121,9 +121,19 @@ export function HomeToday() {
         ) : scoring && today ? (
           <>
             {group && !spectator && !today.locked && <ScoreBar group={group} holesIn={holesIn} now={now!} />}
-            <Standings t={t} board={board} myId={myId} />
-            {today.format !== "team_scramble" && group && holesIn > 0 && <MyMatches t={t} round={today} group={group} myId={myId!} title="Your matches" />}
-            <TodayBoard t={t} board={board} round={today} myGroupId={group?.id ?? null} />
+            {today.format === "team_scramble" ? (
+              // Friday: the scramble itself is the story, so today's scores come first.
+              <>
+                <TodayBoard t={t} board={board} round={today} myGroupId={group?.id ?? null} />
+                <Standings t={t} board={board} myId={myId} />
+              </>
+            ) : (
+              <>
+                <Standings t={t} board={board} myId={myId} />
+                {group && holesIn > 0 && <MyMatches t={t} round={today} group={group} myId={myId!} title="Your matches" />}
+                <TodayBoard t={t} board={board} round={today} myGroupId={group?.id ?? null} />
+              </>
+            )}
             {spectator || !group ? null : <RoundCard t={t} round={today} group={group} now={now!} holesIn={holesIn} spectator label="Today" compact />}
             {nextCard}
           </>
