@@ -1,4 +1,5 @@
 import { shortName, teamLabel } from "@/lib/db";
+import { COURSE_MIN_MATCHES, courseRecords, courseShortName, sinceText } from "@/lib/course-stats";
 import { FOUNDING_YEAR } from "@/lib/founding";
 import { golferHistory, recText, type ClubData, type Rec } from "@/lib/history";
 import { aces, bestPartnerships, bestScrambles, bestWinPct, careerRecords, careerWins, mostTitles, perfectWeekends, winPct } from "@/lib/record-book";
@@ -138,6 +139,71 @@ export function funStats(d: ClubData): FunStat[] {
       if (games(r) >= 3 && r.w - r.l >= 2) {
         out.push({ key: `h2h-${id}-${opp}`, group: "h2h", tag: "Head to head", text: `${name(id)} is ${recText(r)} against ${name(opp)} in Sunday singles.`, href: profile(id) });
       }
+    }
+  }
+
+  // Courses: who owns them, who they own, and what happened last time at this year's courses.
+  const atCourse = courseRecords(d);
+  const place = courseShortName;
+  for (const course of [...new Set(atCourse.map((e) => e.course))]) {
+    const since = sinceText(d, atCourse, course);
+    const here = atCourse.filter((e) => e.course === course && games(e.rec) >= COURSE_MIN_MATCHES).sort((a, b) => winPct(b.rec) - winPct(a.rec));
+    const king = here.length > 1 && winPct(here[0].rec) > winPct(here[1].rec) ? here[0] : null;
+    if (king) {
+      out.push({
+        key: `course-best-${course}`,
+        group: "course-best",
+        tag: "Course king",
+        text: `${name(king.golferId)} is ${recText(king.rec)} at ${place(course)}${since}, the best record there with ${COURSE_MIN_MATCHES}+ matches.`,
+        href: profile(king.golferId),
+      });
+    }
+    for (const e of here) {
+      const pct = winPct(e.rec);
+      if (e !== king && pct >= 0.7) {
+        out.push({ key: `course-loves-${course}-${e.golferId}`, group: "course-loves", tag: "Horse for the course", text: `${name(e.golferId)} is ${recText(e.rec)} at ${place(course)}${since}.`, href: profile(e.golferId) });
+      }
+      if (pct < 1 / 3) {
+        out.push({ key: `course-hates-${course}-${e.golferId}`, group: "course-hates", tag: "Trash talk", text: `${place(course)} has not been kind to ${name(e.golferId)}: ${recText(e.rec)} there${since}.`, href: profile(e.golferId) });
+      }
+    }
+    for (const e of atCourse.filter((x) => x.course === course)) {
+      e.segments.forEach((r, i) => {
+        const holes = ["the first six", "the middle six", "the last six"][i];
+        if (r.w >= 4 && r.l === 0) {
+          out.push({ key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Clutch", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}.`, href: profile(e.golferId) });
+        }
+        if (r.l >= 4 && r.w === 0) {
+          out.push({ key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Trash talk", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}. Still looking for that first win.`, href: profile(e.golferId) });
+        }
+      });
+    }
+  }
+  // Last visit to a course on the upcoming trip: anyone who swept it.
+  const active = d.trips.find((t) => t.is_active);
+  for (const r of d.rounds.filter((x) => x.trip_id === active?.id && !x.locked && x.status !== "final")) {
+    const course = d.courses?.find((c) => c.id === r.course_id)?.name;
+    const last = d.historic
+      .filter((h) => h.kind === "course" && h.details.course === course)
+      .map((h) => ({ trip: h.trip_id, day: h.label, year: yearOf(h.trip_id) }))
+      .sort((a, b) => b.year - a.year)[0];
+    if (!course || !last) continue;
+    const visit = courseRecords({ ...d, matches: [], historic: d.historic.filter((h) => h.trip_id === last.trip && (h.kind === "course" ? h.label === last.day : h.details.day === last.day)) });
+    for (const e of visit.filter((x) => x.rec.w >= 3 && x.rec.l === 0 && x.rec.h === 0)) {
+      out.push({
+        key: `course-return-${course}-${e.golferId}`,
+        group: "course-return",
+        tag: "Back again",
+        text: `${name(e.golferId)} went ${recText(e.rec)} the last time we played ${place(course)}, in ${last.year}. We're back there in ${active!.year}.`,
+        href: profile(e.golferId),
+      });
+    }
+  }
+  // A winning record at every course played, for anyone who has seen at least five.
+  for (const g of d.golfers) {
+    const mine = atCourse.filter((e) => e.golferId === g.id);
+    if (mine.length >= 5 && mine.every((e) => e.rec.w > e.rec.l)) {
+      out.push({ key: `course-travels-${g.id}`, group: "course-travels", tag: "Travels well", text: `${name(g.id)} has played matches at ${mine.length} courses and has a winning record at every one.`, href: profile(g.id) });
     }
   }
 
