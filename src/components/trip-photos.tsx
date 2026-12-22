@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { appScroller } from "@/lib/app-scroll";
 import { golferName, type Golfer } from "@/lib/db";
 import { shrinkImageSizes } from "@/lib/image";
 import { getSupabase } from "@/lib/supabase/client";
@@ -245,11 +246,11 @@ function Lightbox({
       else if (e.key === "ArrowRight") next();
     };
     window.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const scroller = appScroller();
+    if (scroller) scroller.style.overflowY = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
+      if (scroller) scroller.style.overflowY = "";
     };
   }, [onClose, prev, next]);
 

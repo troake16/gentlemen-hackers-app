@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, CloudOff, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { scrollAppToTop } from "@/lib/app-scroll";
 import { ROUND_DAYS, shortName } from "@/lib/db";
 import { useTournament } from "@/lib/live";
 import { clock, currentTime, localDay } from "@/lib/today";
@@ -89,7 +90,7 @@ export function ScoreEntry() {
           onBack={() => {
             setPicked(null);
             setShowList(true);
-            window.scrollTo(0, 0);
+            scrollAppToTop();
           }}
           onLocalSave={(rows) => setT((prev) => (prev ? mergeScores(prev, rows) : prev))}
           onLocalClear={(h) => setT((prev) => (prev ? { ...prev, scores: prev.scores.filter((s) => !(s.group_id === group.id && s.hole === h)) } : prev))}

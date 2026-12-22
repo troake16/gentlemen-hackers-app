@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, CloudOff, Eraser, Info, LayoutList, Loader2, Lock, SquarePen } from "lucide-react";
 import { HoleStrip } from "@/components/hole-strip";
+import { scrollAppToTop } from "@/lib/app-scroll";
 import { postScoreUpdates } from "@/lib/auto-posts";
 import { type Group, type Round, shortName } from "@/lib/db";
 import { parFor, scoreBook, toMiniMatch, type Tournament } from "@/lib/live";
@@ -74,7 +75,7 @@ export function GroupScorer({
 
   // Opening a group from a scrolled list would otherwise keep the old scroll position and hide the score inputs.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollAppToTop();
   }, []);
 
   // QueueSender (in the layout) sends these; here we only show what's still waiting.
@@ -111,7 +112,7 @@ export function GroupScorer({
     setConfirmClear(false);
     setPendingNav(null);
     setView("hole");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollAppToTop("smooth");
   }
 
   /** Leaving a hole: save it if every score is in, otherwise ask before throwing the changes away. */
