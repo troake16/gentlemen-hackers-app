@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ImagePlus, Loader2, MessageCircle, Radio, Send, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { golferName, type Golfer } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type Golfer } from "@/lib/db";
 import { shrinkImage } from "@/lib/image";
 import { getSupabase } from "@/lib/supabase/client";
+import { onReconnect } from "@/lib/supabase/realtime";
 import { useMe } from "@/lib/use-me";
 
 interface Post {
@@ -58,7 +59,7 @@ export function Wall() {
     const [{ data: r }, { data: c }, { data: g }] = await Promise.all([
       s.from("post_reactions").select("*").in("post_id", ids),
       s.from("post_comments").select("*").in("post_id", ids).order("created_at"),
-      s.from("golfers").select("*"),
+      s.from("golfers").select(GOLFER_COLUMNS),
     ]);
     const paths = list.map((p) => p.image_path).filter((p): p is string => !!p);
     if (paths.length) {
@@ -80,7 +81,7 @@ export function Wall() {
       .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "post_reactions" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "post_comments" }, () => load())
-      .subscribe();
+      .subscribe(onReconnect(load));
     return () => {
       s.removeChannel(channel);
     };
@@ -136,13 +137,13 @@ export function Wall() {
               {(p.author_id === myId || me?.golfer?.role === "admin") && !isUpdate && (
                 <button
                   aria-label="Delete post"
-                  className="text-ink/30"
+                  className="-my-2 -mr-2 flex size-11 items-center justify-center text-ink/45"
                   onClick={async () => {
                     await getSupabase().from("posts").delete().eq("id", p.id);
                     load();
                   }}
                 >
-                  <Trash2 className="size-4" />
+                  <Trash2 className="size-5" />
                 </button>
               )}
             </header>
@@ -159,15 +160,15 @@ export function Wall() {
                   <button
                     key={e}
                     onClick={() => react(p.id, e)}
-                    className={`rounded-full px-2 py-0.5 text-sm ${mine ? "bg-navy text-cream" : n ? "bg-parchment" : "bg-parchment/50 opacity-60"}`}
+                    className={`flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-lg ${mine ? "bg-navy text-cream" : n ? "bg-parchment" : "bg-parchment/50 opacity-60"}`}
                   >
                     {e}
-                    {n > 0 && <span className="ml-0.5 text-xs">{n}</span>}
+                    {n > 0 && <span className="ml-1 text-sm">{n}</span>}
                   </button>
                 );
               })}
-              <button onClick={() => setOpen(open === p.id ? null : p.id)} className="ml-auto flex items-center gap-1 text-xs font-semibold text-navy/70">
-                <MessageCircle className="size-4" /> {pc.length || ""}
+              <button onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={`Comments${pc.length ? ` (${pc.length})` : ""}`} className="ml-auto flex h-11 min-w-11 items-center justify-center gap-1 text-sm font-semibold text-navy/70">
+                <MessageCircle className="size-5" /> {pc.length || ""}
               </button>
             </footer>
             {(open === p.id || pc.length > 0) && (
@@ -232,18 +233,18 @@ function Composer({ golferId, onPosted }: { golferId: string; onPosted: () => vo
       {file && (
         <p className="mt-1 flex items-center gap-1 text-xs text-ink/60">
           📷 {file.name}
-          <button aria-label="Remove photo" onClick={() => setFile(null)}>
-            <X className="size-3" />
+          <button aria-label="Remove photo" className="flex size-11 items-center justify-center" onClick={() => setFile(null)}>
+            <X className="size-4" />
           </button>
         </p>
       )}
       {error && <p className="mt-1 text-xs text-crimson">{error}</p>}
       <div className="mt-2 flex items-center justify-between">
-        <label className="flex cursor-pointer items-center gap-1 text-sm font-semibold text-navy">
+        <label className="flex h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-navy">
           <ImagePlus className="size-5" /> Photo
           <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
         </label>
-        <button onClick={post} disabled={busy || (!body.trim() && !file)} className="flex items-center gap-1 rounded-lg bg-crimson px-4 py-1.5 text-sm font-semibold text-cream disabled:opacity-50">
+        <button onClick={post} disabled={busy || (!body.trim() && !file)} className="flex h-11 items-center gap-1 rounded-lg bg-crimson px-4 text-sm font-semibold text-cream disabled:opacity-50">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Post
         </button>
       </div>
@@ -282,7 +283,7 @@ function Comments({
   return (
     <div className="mt-2 space-y-1.5 border-t border-navy/5 pt-2">
       {!expanded && total > comments.length && (
-        <button onClick={onExpand} className="text-xs text-ink/50">
+        <button onClick={onExpand} className="flex h-11 items-center text-sm text-ink/60">
           View all {total} comments
         </button>
       )}
@@ -303,8 +304,8 @@ function Comments({
             placeholder="Add a comment"
             className="flex-1 rounded-lg bg-parchment/50 px-3 py-1.5 text-sm focus:outline-none"
           />
-          <button onClick={send} aria-label="Send comment" className="text-crimson">
-            <Send className="size-4" />
+          <button onClick={send} aria-label="Send comment" className="flex size-11 shrink-0 items-center justify-center text-crimson">
+            <Send className="size-5" />
           </button>
         </div>
       )}

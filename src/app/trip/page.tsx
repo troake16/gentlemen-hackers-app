@@ -2,24 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, ChevronRight, MapPin, Navigation } from "lucide-react";
 import { CoursePhotos } from "@/components/course-photos";
-import { PageHeader } from "@/components/page-header";
+import { TripHeader } from "@/components/trip-header";
+import { mapLinks } from "@/lib/format";
 import { coursePhotos } from "@/lib/storage";
-import { ACTIVE_TRIP } from "@/lib/trip";
+import { DEMO_TRIP } from "@/lib/trip";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 import { TripSchedule } from "./trip-schedule";
-import { tripLogo } from "@/lib/trip-logo";
 
 export const metadata: Metadata = { title: "Trip" };
-
-const maps = (q: string) => ({
-  apple: `https://maps.apple.com/?q=${encodeURIComponent(q)}`,
-  google: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`,
-});
 
 export default function TripPage() {
   return (
     <div>
-      <PageHeader title={`${ACTIVE_TRIP.year} Trip`} subtitle={ACTIVE_TRIP.name} logo={tripLogo(ACTIVE_TRIP.year)} />
+      <TripHeader />
       <div className="px-4 pt-5">
         <Link href="/trip/rules" className="flex items-center gap-3 rounded-xl bg-navy px-4 py-3 font-semibold text-cream">
           <BookOpen className="size-5" /> <span className="flex-1">Rule Book</span> <ChevronRight className="size-5" />
@@ -29,8 +24,8 @@ export default function TripPage() {
         <TripSchedule />
       ) : (
       <section className="space-y-3 px-4 py-5">
-        {ACTIVE_TRIP.rounds.map((r) => {
-          const m = maps(`${r.course}, MD`);
+        {DEMO_TRIP.rounds.map((r) => {
+          const m = mapLinks(`${r.course}, MD`);
           return (
             <div key={r.day} className="overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
               <CoursePhotos name={r.course} photos={coursePhotos({ name: r.course })} kicker={r.day} />
@@ -50,7 +45,7 @@ export default function TripPage() {
             </div>
           );
         })}
-        <p className="px-1 text-xs text-ink/50">Tee times, lodging and the Rule Book land here once the admin tools are built.</p>
+        <p className="px-1 text-xs text-ink/50">Demo data until the club database is connected.</p>
       </section>
       )}
     </div>

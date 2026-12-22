@@ -45,9 +45,27 @@ async function send(rows: ScoreWrite[]) {
   return getSupabase().from("hole_scores").upsert(rows, { onConflict: "group_id,hole,subject" });
 }
 
-const isNetworkError = (message: string) => /fetch|network|Failed|Load failed|timed? ?out/i.test(message);
+interface SendError {
+  message: string;
+  code?: string;
+}
+
+/**
+ * Did the database look at this score and say no (round locked, not in the group, bad value)?
+ * Anything else, like no signal, a server hiccup or an expired sign-in, is worth trying again.
+ */
+const isRefusal = (e: SendError) => e.message.includes("row-level security") || /^(P0001|22...|23...)$/.test(e.code ?? "");
 const friendly = (message: string) =>
   message.includes("row-level security") ? "This round is locked or you're not in this group." : message;
+
+const sameEntry = (a: ScoreWrite, b: ScoreWrite) => subjectKey(a) === subjectKey(b) && a.strokes === b.strokes;
+
+/** Take rows out of the queue, unless a different score has been entered for the same hole since. */
+function dequeue(rows: ScoreWrite[]) {
+  const queued = pendingScores();
+  const left = queued.filter((q) => !rows.some((r) => sameEntry(q, r)));
+  if (left.length !== queued.length) store(left);
+}
 
 /**
  * Save scores. If there's no signal, they're kept on the phone and sent
@@ -61,24 +79,24 @@ export async function saveScores(rows: ScoreWrite[]): Promise<"saved" | "queued"
     queue(rows);
     return "queued";
   }
-  let error: { message: string } | null = null;
+  // An older score for this hole may be on its way right now. Line up behind it so this one lands last.
+  const keys = new Set(rows.map(subjectKey));
+  if (flushing && pendingScores().some((r) => keys.has(subjectKey(r)))) {
+    queue(rows);
+    return "queued";
+  }
+  // This replaces anything still queued for the hole, so the old value can't be sent after it.
+  dequeue(pendingScores().filter((r) => keys.has(subjectKey(r))));
+  let error: SendError | null = null;
   try {
     ({ error } = await send(rows));
   } catch (e) {
     error = { message: (e as Error).message || "network" };
   }
-  if (!error) {
-    // A newer save for the same hole wins over anything still queued for it.
-    const sent = new Set(rows.map(subjectKey));
-    const left = pendingScores().filter((r) => !sent.has(subjectKey(r)));
-    if (left.length !== pendingScores().length) store(left);
-    return "saved";
-  }
-  if (isNetworkError(error.message)) {
-    queue(rows);
-    return "queued";
-  }
-  throw new Error(friendly(error.message));
+  if (!error) return "saved";
+  if (isRefusal(error)) throw new Error(friendly(error.message));
+  queue(rows);
+  return "queued";
 }
 
 function queue(rows: ScoreWrite[]) {
@@ -87,11 +105,9 @@ function queue(rows: ScoreWrite[]) {
   store([...merged.values()]);
 }
 
-export function pendingCount() {
-  return pendingScores().length;
-}
-
 export interface FlushResult {
+  /** Rows the server accepted. */
+  sent: ScoreWrite[];
   /** Rows still waiting for signal. */
   waiting: number;
   /** Rows the server refused (e.g. the round was locked), dropped from the queue. */
@@ -101,44 +117,46 @@ export interface FlushResult {
 
 let flushing: Promise<FlushResult> | null = null;
 
+/** Signed in? Without a session the server refuses everything, which would throw good scores away. */
+async function hasSession() {
+  try {
+    return !!(await getSupabase().auth.getSession()).data.session;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Try to send anything saved while offline, one hole at a time, so one bad hole
- * can't hold up the rest. Rows the server refuses are dropped and reported.
+ * can't hold up the rest. Rows the database refuses are dropped and reported; any other failure keeps them for the next try. A score
+ * corrected while its old value is being sent stays queued and goes out next.
  */
 export function flushQueue(): Promise<FlushResult> {
   flushing ??= (async () => {
-    const rows = pendingScores();
-    const result: FlushResult = { waiting: 0, rejected: 0, rejectedReason: null };
-    if (!rows.length || !SUPABASE_ENABLED || isPreviewing()) return { ...result, waiting: rows.length };
-    const byHole = new Map<string, ScoreWrite[]>();
-    for (const r of rows) byHole.set(`${r.group_id}|${r.hole}`, [...(byHole.get(`${r.group_id}|${r.hole}`) ?? []), r]);
-    const keep: ScoreWrite[] = [];
-    let offline = false;
-    for (const batch of byHole.values()) {
-      if (offline) {
-        keep.push(...batch);
-        continue;
-      }
-      let error: { message: string } | null = null;
-      try {
-        ({ error } = await send(batch));
-      } catch (e) {
-        error = { message: (e as Error).message || "network" };
-      }
-      if (!error) continue;
-      if (isNetworkError(error.message)) {
-        offline = true;
-        keep.push(...batch);
-      } else {
-        result.rejected += batch.length;
-        result.rejectedReason = friendly(error.message);
+    const result: FlushResult = { sent: [], waiting: 0, rejected: 0, rejectedReason: null };
+    if (pendingScores().length && SUPABASE_ENABLED && !isPreviewing() && (await hasSession())) {
+      let next = pendingScores()[0];
+      while (next) {
+        const { group_id, hole } = next;
+        const batch = pendingScores().filter((r) => r.group_id === group_id && r.hole === hole);
+        let error: SendError | null = null;
+        try {
+          ({ error } = await send(batch));
+        } catch (e) {
+          error = { message: (e as Error).message || "network" };
+        }
+        if (error && !isRefusal(error)) break; // keep the rest and try again later
+        if (error) {
+          result.rejected += batch.length;
+          result.rejectedReason = friendly(error.message);
+        } else {
+          result.sent.push(...batch);
+        }
+        dequeue(batch);
+        next = pendingScores()[0];
       }
     }
-    // Keep anything queued while we were sending.
-    const sentOrDropped = new Set(rows.map(subjectKey));
-    const added = pendingScores().filter((r) => !sentOrDropped.has(subjectKey(r)));
-    store([...keep, ...added]);
-    result.waiting = keep.length + added.length;
+    result.waiting = pendingScores().length;
     return result;
   })().finally(() => {
     flushing = null;

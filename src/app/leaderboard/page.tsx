@@ -1,24 +1,20 @@
 import type { Metadata } from "next";
 import { HoleStrip } from "@/components/hole-strip";
-import { PageHeader } from "@/components/page-header";
+import { TripHeader } from "@/components/trip-header";
 import { StandingsBoard } from "@/components/standings-board";
 import { computeScenarios, computeStandings, FORMAT_LABEL, unscheduledMatches } from "@/lib/scoring";
 import { textOn } from "@/lib/color";
 import { DEMO_TEAMS, demoBoard } from "@/lib/demo";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
-import { ACTIVE_TRIP } from "@/lib/trip";
-import { tripLogo } from "@/lib/trip-logo";
 import { LiveLeaderboard } from "./live-leaderboard";
 
 export const metadata: Metadata = { title: "Leaderboard" };
-
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export default function LeaderboardPage() {
   if (SUPABASE_ENABLED) {
     return (
       <div>
-        <PageHeader title="Leaderboard" subtitle="Live team standings and matches" logo={tripLogo(ACTIVE_TRIP.year)} />
+        <TripHeader title="Leaderboard" subtitle="Live team standings and matches" />
         <LiveLeaderboard />
       </div>
     );
@@ -39,7 +35,7 @@ function DemoLeaderboard() {
 
   return (
     <div>
-      <PageHeader title="Leaderboard" subtitle="Demo data until the club database is connected" logo={tripLogo(ACTIVE_TRIP.year)} />
+      <TripHeader title="Leaderboard" subtitle="Demo data until the club database is connected" />
 
       <section className="px-4 py-5">
         <StandingsBoard standings={standings} scenarios={scenarios} team={(id) => DEMO_TEAMS.find((t) => t.id === id)} />

@@ -3,18 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Plus, Star } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type Golfer, type Team, type Trip } from "@/lib/db";
+import { fromLocalInput, toLocalInput } from "@/lib/format";
+import { GOLFER_COLUMNS, golferName, type Golfer, type Team, type Trip } from "@/lib/db";
 import { editableTrips, usePracticing } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 
 /** datetime-local <-> ISO, in the device's local time zone. */
-const toLocalInput = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
-
 export function TripsAdmin() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [editing, setEditing] = useState<Trip | null>(null);
@@ -99,7 +93,7 @@ function TripForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
     (async () => {
       const [{ data: t }, { data: g }] = await Promise.all([
         supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
-        supabase.from("golfers").select("*").order("last_name"),
+        supabase.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
       ]);
       setTeams((t as Team[]) ?? []);
       setGolfers((g as Golfer[]) ?? []);

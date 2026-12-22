@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
+import { QueueSender } from "@/components/queue-sender";
 import { ViewAsBanner } from "@/components/view-as";
 import "./globals.css";
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <BottomNav />
           </Suspense>
           <ViewAsBanner />
+          <QueueSender />
         </div>
       </body>
     </html>

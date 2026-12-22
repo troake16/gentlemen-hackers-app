@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { ImageUp, Plus, Shield, Trash2, X } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { teamLogoUrl } from "@/lib/storage";
 import { editableTrips } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
@@ -26,7 +26,7 @@ export function TeamsAdmin() {
     (async () => {
       const [{ data: t }, { data: g }] = await Promise.all([
         supabase.from("trips").select("*").order("year", { ascending: false }),
-        supabase.from("golfers").select("*").order("last_name"),
+        supabase.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
       ]);
       const list = editableTrips((t as Trip[]) ?? []);
       setTrips(list);
@@ -67,6 +67,12 @@ export function TeamsAdmin() {
   }
 
   const supabase = getSupabase();
+  /** On the active trip, joining a team also marks him as coming, so he stays on the checklist if he's taken off it. */
+  async function addToTeam(teamId: string, golferId: string) {
+    const added = await supabase.from("team_members").insert({ team_id: teamId, golfer_id: golferId, trip_id: tripId });
+    if (added.error || !isActiveTrip) return added;
+    return supabase.from("trip_free_agents").upsert({ trip_id: tripId, golfer_id: golferId });
+  }
   const addTeam = () =>
     run(supabase.from("teams").insert({ trip_id: tripId, name: `New Team ${teams.length + 1}`, color: PALETTE[teams.length % PALETTE.length] }));
 
@@ -105,7 +111,7 @@ export function TeamsAdmin() {
           onDelete={() => {
             if (confirmDelete(team.name)) run(supabase.from("teams").delete().eq("id", team.id));
           }}
-          onAdd={(golferId) => run(supabase.from("team_members").insert({ team_id: team.id, golfer_id: golferId, trip_id: tripId }))}
+          onAdd={(golferId) => run(addToTeam(team.id, golferId))}
           onRemove={(golferId) => run(supabase.from("team_members").delete().eq("team_id", team.id).eq("golfer_id", golferId))}
           onUploaded={async (path) => {
             await run(supabase.from("teams").update({ logo_path: path }).eq("id", team.id));

@@ -4,7 +4,6 @@ export type Role = "admin" | "member" | "spectator";
 export interface Golfer {
   id: string;
   user_id: string | null;
-  email: string | null;
   role: Role;
   first_name: string;
   last_name: string;
@@ -15,6 +14,13 @@ export interface Golfer {
   first_year: number | null;
   active: boolean;
 }
+
+/**
+ * Every golfer column the app may read. Login emails are private, so the database refuses
+ * `select("*")` here; the admin gets emails from `admin_logins()`. A new column needs adding
+ * to this list and a `grant select (column) on golfers to authenticated`.
+ */
+export const GOLFER_COLUMNS = "id, user_id, role, first_name, last_name, nickname, bio, tagline, avatar_path, first_year, active";
 
 export interface Award {
   id: string;

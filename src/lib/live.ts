@@ -17,12 +17,13 @@ import {
   type TeamScenario,
   unscheduledMatches,
 } from "@/lib/scoring";
-import type { Course, Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, type Course, type Golfer, type Group, type GroupPlayer, type HoleScoreRow, type MatchRow, type Round, type Team, type TeamMember, type Tee, type Trip } from "@/lib/db";
 import { demoTournament } from "@/lib/demo-tournament";
 import { practiceKey } from "@/lib/practice";
 import { onQueueChange, pendingScores, subjectKey } from "@/lib/score-queue";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
+import { onReconnect } from "@/lib/supabase/realtime";
 import { SUPABASE_ENABLED } from "@/lib/supabase/env";
 
 export const DEFAULT_PAR = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -115,6 +116,19 @@ export function computeBoard(t: Tournament): LiveBoard {
   };
 }
 
+/** Every score in this round is in (all teams' 18 on Friday, every match on Saturday and Sunday). */
+export function roundComplete(board: LiveBoard, round: Round): boolean {
+  if (round.format === "team_scramble") return !!board.friday?.final;
+  const day = round.format === "pairs_rotation" ? "saturday" : "sunday";
+  const matches = board.matches.filter((m) => m.day === day);
+  return matches.length > 0 && matches.every((m) => m.result.state === "final");
+}
+
+/** The whole weekend is played and the winner is settled, tie-breakers included. */
+export function tripDecided(board: LiveBoard): boolean {
+  return board.scenarios.some((s) => s.kind === "champion" || s.kind === "tiebreak") && board.matches.every((m) => m.result.state === "final");
+}
+
 const SNAPSHOT_KEY = "ghgc-tournament-snapshot";
 
 function readSnapshot(): { t: Tournament; at: number } | null {
@@ -140,6 +154,45 @@ export function withPending(t: Tournament): Tournament {
   };
 }
 
+/** Load the active trip's tournament from the server. Null if there is no active trip; throws without signal. */
+export async function fetchTournament(): Promise<Tournament | null> {
+  const supabase = getSupabase();
+  const { data: trip, error } = await supabase.from("trips").select("*").eq("is_active", true).maybeSingle();
+  if (error) throw error;
+  if (!trip) return null;
+  const { data: rounds, error: roundsError } = await supabase.from("rounds").select("*").eq("trip_id", trip.id).order("day_number");
+  if (roundsError) throw roundsError;
+  const roundIds = ((rounds as Round[]) ?? []).map((r) => r.id);
+  const [teams, members, golfers, tees, courses, groups, matches, scores] = await Promise.all([
+    supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
+    supabase.from("team_members").select("*").eq("trip_id", trip.id),
+    supabase.from("golfers").select(GOLFER_COLUMNS),
+    supabase.from("tees").select("*"),
+    supabase.from("courses").select("*"),
+    supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),
+    supabase.from("matches").select("*").in("round_id", roundIds),
+    supabase.from("hole_scores").select("*").in("round_id", roundIds),
+  ]);
+  const failed = [teams, members, golfers, tees, courses, groups, matches, scores].find((r) => r.error);
+  if (failed) throw failed.error;
+  const groupIds = ((groups.data as Group[]) ?? []).map((g) => g.id);
+  const { data: players, error: playersError } = await supabase.from("group_players").select("*").in("group_id", groupIds);
+  if (playersError) throw playersError;
+  return {
+    trip: trip as Trip,
+    rounds: (rounds as Round[]) ?? [],
+    teams: (teams.data as Team[]) ?? [],
+    members: (members.data as TeamMember[]) ?? [],
+    golfers: (golfers.data as Golfer[]) ?? [],
+    tees: (tees.data as Tee[]) ?? [],
+    courses: (courses.data as Course[]) ?? [],
+    groups: (groups.data as Group[]) ?? [],
+    matches: (matches.data as MatchRow[]) ?? [],
+    scores: (scores.data as HoleScoreRow[]) ?? [],
+    players: (players as GroupPlayer[]) ?? [],
+  };
+}
+
 /**
  * Loads the active trip's tournament and keeps scores live via Supabase Realtime.
  * `undefined` while loading, `null` if there is no active trip.
@@ -151,45 +204,12 @@ export function useTournament() {
 
   const loadAll = useCallback(async () => {
     try {
-      const supabase = getSupabase();
-      const { data: trip, error } = await supabase.from("trips").select("*").eq("is_active", true).maybeSingle();
-      if (error) throw error;
-      if (!trip) {
+      const next = await fetchTournament();
+      if (!next) {
         localStorage.removeItem(practiceKey(SNAPSHOT_KEY));
         setOfflineSince(null);
         return setT(null);
       }
-      const { data: rounds, error: roundsError } = await supabase.from("rounds").select("*").eq("trip_id", trip.id).order("day_number");
-      if (roundsError) throw roundsError;
-      const roundIds = ((rounds as Round[]) ?? []).map((r) => r.id);
-      const [teams, members, golfers, tees, courses, groups, matches, scores] = await Promise.all([
-        supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
-        supabase.from("team_members").select("*").eq("trip_id", trip.id),
-        supabase.from("golfers").select("*"),
-        supabase.from("tees").select("*"),
-        supabase.from("courses").select("*"),
-        supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),
-        supabase.from("matches").select("*").in("round_id", roundIds),
-        supabase.from("hole_scores").select("*").in("round_id", roundIds),
-      ]);
-      const failed = [teams, members, golfers, tees, courses, groups, matches, scores].find((r) => r.error);
-      if (failed) throw failed.error;
-      const groupIds = ((groups.data as Group[]) ?? []).map((g) => g.id);
-      const { data: players, error: playersError } = await supabase.from("group_players").select("*").in("group_id", groupIds);
-      if (playersError) throw playersError;
-      const next: Tournament = {
-        trip: trip as Trip,
-        rounds: (rounds as Round[]) ?? [],
-        teams: (teams.data as Team[]) ?? [],
-        members: (members.data as TeamMember[]) ?? [],
-        golfers: (golfers.data as Golfer[]) ?? [],
-        tees: (tees.data as Tee[]) ?? [],
-        courses: (courses.data as Course[]) ?? [],
-        groups: (groups.data as Group[]) ?? [],
-        matches: (matches.data as MatchRow[]) ?? [],
-        scores: (scores.data as HoleScoreRow[]) ?? [],
-        players: (players as GroupPlayer[]) ?? [],
-      };
       try {
         localStorage.setItem(practiceKey(SNAPSHOT_KEY), JSON.stringify({ t: next, at: Date.now() }));
       } catch {
@@ -229,7 +249,7 @@ export function useTournament() {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "matches" }, () => loadAll())
       .on("postgres_changes", { event: "*", schema: "public", table: "rounds" }, () => loadAll())
-      .subscribe();
+      .subscribe(onReconnect(loadAll));
     // Catch up after the phone wakes or regains signal.
     const refresh = () => document.visibilityState === "visible" && loadAll();
     document.addEventListener("visibilitychange", refresh);

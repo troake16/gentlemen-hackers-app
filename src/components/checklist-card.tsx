@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
-import { shortName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
+import { GOLFER_COLUMNS, shortName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useActiveTrip } from "@/lib/use-active-trip";
 import { useMe } from "@/lib/use-me";
@@ -42,7 +42,7 @@ export function ChecklistCard() {
     const itemIds = ((it as Item[]) ?? []).map((i) => i.id);
     const [{ data: st }, { data: gs }] = await Promise.all([
       supabase.from("checklist_status").select("*").in("item_id", itemIds),
-      supabase.from("golfers").select("*").in("id", ids).order("last_name"),
+      supabase.from("golfers").select(GOLFER_COLUMNS).in("id", ids).order("last_name"),
     ]);
     setItems((it as Item[]) ?? []);
     setStatus((st as Status[]) ?? []);

@@ -57,7 +57,6 @@ export function demoTournament(): Tournament {
     names.map((last) => ({
       id: `g-${last.toLowerCase()}`,
       user_id: null,
-      email: null,
       role: last === "Roake" ? ("admin" as const) : ("member" as const),
       first_name: last === "Roake" ? "Tim" : "",
       last_name: last,

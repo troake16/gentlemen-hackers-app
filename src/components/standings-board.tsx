@@ -1,11 +1,10 @@
 import { TeamLogo } from "@/components/team-logo";
 import { WhatItTakes } from "@/components/what-it-takes";
 import type { Team } from "@/lib/db";
+import { fmtPoints } from "@/lib/format";
 import type { TeamScenario, TeamStanding } from "@/lib/scoring";
 
 type BoardTeam = Pick<Team, "name" | "color"> & { logo_path?: string | null };
-
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /**
  * The main team standings: logo, name, day-by-day points on one line, then the total.
@@ -36,7 +35,7 @@ export function StandingsBoard({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] leading-tight font-bold text-ink">{tm?.name}</span>
                   <span className="mt-0.5 block text-[13px] text-ink/75 tabular-nums">
-                    Fri {fmt(s.points.friday)} · Sat {fmt(s.points.saturday)} · Sun {fmt(s.points.sunday)}
+                    Fri {fmtPoints(s.points.friday)} · Sat {fmtPoints(s.points.saturday)} · Sun {fmtPoints(s.points.sunday)}
                   </span>
                   {played && (
                     <span className="block text-[13px] text-ink/65 tabular-nums">
@@ -45,9 +44,9 @@ export function StandingsBoard({
                   )}
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block font-display text-4xl leading-none text-crimson tabular-nums">{fmt(s.total)}</span>
+                  <span className="block font-display text-4xl leading-none text-crimson tabular-nums">{fmtPoints(s.total)}</span>
                   {live && s.projectedTotal !== s.total && (
-                    <span className="mt-0.5 block text-[13px] font-semibold whitespace-nowrap text-navy">{fmt(s.projectedTotal)} live</span>
+                    <span className="mt-0.5 block text-[13px] font-semibold whitespace-nowrap text-navy">{fmtPoints(s.projectedTotal)} live</span>
                   )}
                 </span>
               </div>

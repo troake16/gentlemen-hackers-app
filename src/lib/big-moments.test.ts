@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bigMoments } from "./big-moments";
+import { bigMoments, lateMoments } from "./big-moments";
 import { demoTournament } from "./demo-tournament";
 import type { Tournament } from "./live";
 
@@ -92,5 +92,26 @@ describe("bigMoments", () => {
     const posts = bigMoments({ ...named, scores: [] }, friday, fri, g.id, 18);
     for (const p of posts) expect(p.body).not.toMatch(/Team Team/);
     expect(posts.find((p) => p.ref.startsWith("lead:"))?.body).toMatch(/^🚩 New leader: Team \w+ \([\d.]+\) passes Team \w+ \([\d.]+\)$/);
+  });
+
+  it("posts the result when the last score in is for an earlier hole", () => {
+    const { after, round, match } = sunday([3, 4, 3, 5, 4, 4], [4, 4, 3, 5, 4, 4], 6);
+    const before = { ...after, scores: after.scores.filter((s) => !(s.id.startsWith("x-") && s.hole === 3)) };
+    expect(bigMoments(before, after, round, match.group_id, 3).some((p) => p.ref === `match:${match.id}:final`)).toBe(true);
+  });
+});
+
+describe("lateMoments", () => {
+  it("announces a match saved without signal, once", () => {
+    const { after, match } = sunday([5, 5, 2, 4, 3, 3], [4, 4, 3, 5, 4, 4], 6);
+    const sent = after.scores.filter((s) => s.id.startsWith("x-"));
+    const refs = lateMoments(after, sent).map((p) => p.ref);
+    expect(refs.filter((r) => r === `match:${match.id}:final`)).toHaveLength(1);
+    expect(new Set(refs).size).toBe(refs.length);
+    expect(refs.filter((r) => r.startsWith("lead:")).length).toBeLessThanOrEqual(1);
+  });
+
+  it("says nothing when nothing was sent", () => {
+    expect(lateMoments(demoTournament(), [])).toEqual([]);
   });
 });

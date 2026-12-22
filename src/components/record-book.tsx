@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Trophy } from "lucide-react";
+import { toPar } from "@/lib/format";
 import { golferName } from "@/lib/db";
 import { recText, useClubData, type ClubData } from "@/lib/history";
 import {
@@ -19,7 +20,6 @@ import {
 } from "@/lib/record-book";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
 
 function Who({ d, id }: { d: ClubData; id: string }) {
   const g = d.golfers.find((x) => x.id === id);
