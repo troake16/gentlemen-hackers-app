@@ -45,7 +45,16 @@ async function send(rows: ScoreWrite[]) {
   return getSupabase().from("hole_scores").upsert(rows, { onConflict: "group_id,hole,subject" });
 }
 
-const isNetworkError = (message: string) => /fetch|network|Failed|Load failed|timed? ?out/i.test(message);
+interface SendError {
+  message: string;
+  code?: string;
+}
+
+/**
+ * Did the database look at this score and say no (round locked, not in the group, bad value)?
+ * Anything else, like no signal, a server hiccup or an expired sign-in, is worth trying again.
+ */
+const isRefusal = (e: SendError) => e.message.includes("row-level security") || /^(P0001|22...|23...)$/.test(e.code ?? "");
 const friendly = (message: string) =>
   message.includes("row-level security") ? "This round is locked or you're not in this group." : message;
 
@@ -78,18 +87,16 @@ export async function saveScores(rows: ScoreWrite[]): Promise<"saved" | "queued"
   }
   // This replaces anything still queued for the hole, so the old value can't be sent after it.
   dequeue(pendingScores().filter((r) => keys.has(subjectKey(r))));
-  let error: { message: string } | null = null;
+  let error: SendError | null = null;
   try {
     ({ error } = await send(rows));
   } catch (e) {
     error = { message: (e as Error).message || "network" };
   }
   if (!error) return "saved";
-  if (isNetworkError(error.message)) {
-    queue(rows);
-    return "queued";
-  }
-  throw new Error(friendly(error.message));
+  if (isRefusal(error)) throw new Error(friendly(error.message));
+  queue(rows);
+  return "queued";
 }
 
 function queue(rows: ScoreWrite[]) {
@@ -121,7 +128,7 @@ async function hasSession() {
 
 /**
  * Try to send anything saved while offline, one hole at a time, so one bad hole
- * can't hold up the rest. Rows the server refuses are dropped and reported. A score
+ * can't hold up the rest. Rows the database refuses are dropped and reported; any other failure keeps them for the next try. A score
  * corrected while its old value is being sent stays queued and goes out next.
  */
 export function flushQueue(): Promise<FlushResult> {
@@ -132,13 +139,13 @@ export function flushQueue(): Promise<FlushResult> {
       while (next) {
         const { group_id, hole } = next;
         const batch = pendingScores().filter((r) => r.group_id === group_id && r.hole === hole);
-        let error: { message: string } | null = null;
+        let error: SendError | null = null;
         try {
           ({ error } = await send(batch));
         } catch (e) {
           error = { message: (e as Error).message || "network" };
         }
-        if (error && isNetworkError(error.message)) break;
+        if (error && !isRefusal(error)) break; // keep the rest and try again later
         if (error) {
           result.rejected += batch.length;
           result.rejectedReason = friendly(error.message);

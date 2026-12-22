@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = { hole: number; strokes: number };
-type Reply = { error: { message: string } | null };
+type Reply = { error: { message: string; code?: string } | null };
 
 const server = vi.hoisted(() => ({
   session: true,
@@ -89,6 +89,27 @@ describe("score queue", () => {
     const r = await flushQueue();
     expect(r).toMatchObject({ rejected: 1, waiting: 0 });
     expect(r.rejectedReason).toMatch(/locked/);
+  });
+
+  it.each([
+    ["the server is briefly down", { message: "Service Unavailable" }],
+    ["the sign-in has expired", { message: "JWT expired", code: "PGRST301" }],
+    ["the request went out signed out", { message: "permission denied for function trip_shown", code: "42501" }],
+  ])("keeps scores when %s", async (_why, error) => {
+    await saveOffline(score(1, 4), score(2, 5));
+    server.onSend = () => ({ error });
+    expect(await flushQueue()).toMatchObject({ rejected: 0, waiting: 2 });
+    expect(await saveScores([score(3, 3)])).toBe("queued");
+    server.onSend = null;
+    await flushQueue();
+    expect(sent().slice(-3)).toEqual([[[1, 4]], [[2, 5]], [[3, 3]]]);
+    expect(queued()).toEqual([]);
+  });
+
+  it("drops a score the database says doesn't belong", async () => {
+    await saveOffline(score(1, 4));
+    server.onSend = () => ({ error: { message: "That golfer isn't in this group", code: "P0001" } });
+    expect(await flushQueue()).toMatchObject({ rejected: 1, waiting: 0 });
   });
 
   it("holds on to scores while signed out", async () => {
