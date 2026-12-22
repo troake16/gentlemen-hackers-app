@@ -154,7 +154,7 @@ export function funStats(d: ClubData): FunStat[] {
         key: `course-best-${course}`,
         group: "course-best",
         tag: "Course king",
-        text: `${name(king.golferId)} is ${recText(king.rec)} at ${place(course)}${since}, the best record there.`,
+        text: `${name(king.golferId)} is ${recText(king.rec)} at ${place(course)}${since}, the best record there with ${COURSE_MIN_MATCHES}+ matches.`,
         href: profile(king.golferId),
       });
     }

@@ -63,7 +63,7 @@ describe("course stats", () => {
         rounds: [{ id: "r2", trip_id: "t27", day_number: 2, course_id: "c1", status: "scheduled", locked: false }] as ClubData["rounds"],
       }),
     ).map((s) => s.text);
-    expect(texts).toContain("Arthur is 6-0-0 at Bear Trap Dunes since 2022, the best record there.");
+    expect(texts).toContain("Arthur is 6-0-0 at Bear Trap Dunes since 2022, the best record there with 6+ matches.");
     expect(texts).toContain("Bear Trap Dunes has not been kind to Roake: 0-6-0 there since 2022.");
     expect(texts).toContain("Simkovich went 3-0-0 the last time we played River Run, in 2023. We're back there in 2027.");
   });
