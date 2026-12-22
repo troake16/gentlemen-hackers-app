@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Clock, Home, MapPin, Navigation } from "lucide-react";
-import { golferName, ROUND_DAYS, type Course, type Golfer, type Group, type GroupPlayer, type Round, type Team, type Tee, type Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, ROUND_DAYS, type Course, type Golfer, type Group, type GroupPlayer, type Round, type Team, type Tee, type Trip } from "@/lib/db";
 import { CoursePhotos } from "@/components/course-photos";
 import { formatDate, mapLinks } from "@/lib/format";
 import { coursePhotos } from "@/lib/storage";
@@ -50,7 +50,7 @@ export function TripSchedule() {
         supabase.from("courses").select("*"),
         supabase.from("tees").select("*"),
         supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),
-        supabase.from("golfers").select("*"),
+        supabase.from("golfers").select(GOLFER_COLUMNS),
         supabase.from("teams").select("*").eq("trip_id", trip.id),
       ]);
       const groupIds = (groups.data ?? []).map((g: Group) => g.id);

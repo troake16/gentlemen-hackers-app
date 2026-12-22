@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { type Course, type CourseNine, type Golfer, type Group, type GroupPlayer, type HoleScoreRow, type MatchRow, type Round, ROUND_DAYS, type Team, type TeamMember, type Tee, type Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, type Course, type CourseNine, type Golfer, type Group, type GroupPlayer, type HoleScoreRow, type MatchRow, type Round, ROUND_DAYS, type Team, type TeamMember, type Tee, type Trip } from "@/lib/db";
 import { computeBoard } from "@/lib/live";
 import { editableTrips } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
@@ -62,7 +62,7 @@ export function RoundsAdmin() {
     (async () => {
       const [{ data: t }, { data: g }, { data: c }, { data: te }, { data: n }] = await Promise.all([
         supabase.from("trips").select("*").order("year", { ascending: false }),
-        supabase.from("golfers").select("*"),
+        supabase.from("golfers").select(GOLFER_COLUMNS),
         supabase.from("courses").select("*").order("name"),
         supabase.from("tees").select("*").order("name"),
         supabase.from("course_nines").select("*").order("sort"),

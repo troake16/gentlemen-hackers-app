@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Camera, Loader2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import type { Golfer } from "@/lib/db";
+import { GOLFER_COLUMNS, type Golfer } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
 import { useMe } from "@/lib/use-me";
 
@@ -26,7 +26,7 @@ export function MeEditor() {
     if (!me?.golfer) return;
     getSupabase()
       .from("golfers")
-      .select("*")
+      .select(GOLFER_COLUMNS)
       .eq("id", me.golfer.id)
       .single()
       .then(({ data }: { data: unknown }) => {

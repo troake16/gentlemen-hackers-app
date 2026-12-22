@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { ImageUp, Plus, Shield, Trash2, X } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type FreeAgent, type Golfer, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { teamLogoUrl } from "@/lib/storage";
 import { editableTrips } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
@@ -26,7 +26,7 @@ export function TeamsAdmin() {
     (async () => {
       const [{ data: t }, { data: g }] = await Promise.all([
         supabase.from("trips").select("*").order("year", { ascending: false }),
-        supabase.from("golfers").select("*").order("last_name"),
+        supabase.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
       ]);
       const list = editableTrips((t as Trip[]) ?? []);
       setTrips(list);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Award, Golfer, Group, HoleScoreRow, MatchRow, Round, Team, TeamMember, Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, type Award, type Golfer, type Group, type HoleScoreRow, type MatchRow, type Round, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { scoreBook, toMiniMatch } from "@/lib/live";
 import { resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
 import { getSupabase } from "@/lib/supabase/client";
@@ -172,7 +172,7 @@ export function useClubData() {
     const s = getSupabase();
     (async () => {
       const [golfers, trips, teams, members, awards, historic, rounds, groups, matches, scores] = await Promise.all([
-        s.from("golfers").select("*").order("last_name"),
+        s.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
         s.from("trips").select("*").order("year", { ascending: false }),
         s.from("teams").select("*"),
         s.from("team_members").select("*"),

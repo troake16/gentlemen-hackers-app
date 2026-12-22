@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FlaskConical, X } from "lucide-react";
 import { Button, ErrorText } from "@/components/admin/ui";
-import type { FreeAgent, Golfer, Group, GroupPlayer, Round, Team, TeamMember, Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, type FreeAgent, type Golfer, type Group, type GroupPlayer, type Round, type Team, type TeamMember, type Trip } from "@/lib/db";
 import { exitPractice, isPracticing, setPracticing, usePracticing } from "@/lib/practice";
 import { planPracticeFill } from "@/lib/practice-fill";
 import { getSupabase } from "@/lib/supabase/client";
@@ -45,7 +45,7 @@ async function fillPractice(): Promise<string> {
     must<Team[]>(s.from("teams").select("*").eq("trip_id", trip.id).order("name")),
     must<TeamMember[]>(s.from("team_members").select("*").eq("trip_id", trip.id)),
     must<FreeAgent[]>(s.from("trip_free_agents").select("*").eq("trip_id", trip.id)),
-    must<Golfer[]>(s.from("golfers").select("*").order("last_name")),
+    must<Golfer[]>(s.from("golfers").select(GOLFER_COLUMNS).order("last_name")),
     must<Round[]>(s.from("rounds").select("*").eq("trip_id", trip.id).order("day_number")),
   ]);
   const groups = await must<Group[]>(s.from("groups").select("*").in("round_id", rounds.map((r) => r.id)));

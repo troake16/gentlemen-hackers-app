@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ImagePlus, Loader2, MessageCircle, Radio, Send, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { golferName, type Golfer } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type Golfer } from "@/lib/db";
 import { shrinkImage } from "@/lib/image";
 import { getSupabase } from "@/lib/supabase/client";
 import { onReconnect } from "@/lib/supabase/realtime";
@@ -59,7 +59,7 @@ export function Wall() {
     const [{ data: r }, { data: c }, { data: g }] = await Promise.all([
       s.from("post_reactions").select("*").in("post_id", ids),
       s.from("post_comments").select("*").in("post_id", ids).order("created_at"),
-      s.from("golfers").select("*"),
+      s.from("golfers").select(GOLFER_COLUMNS),
     ]);
     const paths = list.map((p) => p.image_path).filter((p): p is string => !!p);
     if (paths.length) {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ErrorText } from "@/components/admin/ui";
-import { golferName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
 import { groupLogins, loginState, type LoginEntry, type LoginRow, type LoginState } from "@/lib/logins";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -66,7 +66,7 @@ export function LoginsAdmin() {
       const s = getSupabase();
       const [logins, golfers, trip] = await Promise.all([
         s.rpc("admin_logins"),
-        s.from("golfers").select("*"),
+        s.from("golfers").select(GOLFER_COLUMNS),
         s.from("trips").select("id").eq("is_active", true).maybeSingle(),
       ]);
       if (logins.error) {

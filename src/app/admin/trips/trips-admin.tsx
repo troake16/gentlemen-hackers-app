@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Plus, Star } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
 import { fromLocalInput, toLocalInput } from "@/lib/format";
-import { golferName, type Golfer, type Team, type Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type Golfer, type Team, type Trip } from "@/lib/db";
 import { editableTrips, usePracticing } from "@/lib/practice";
 import { getSupabase } from "@/lib/supabase/client";
 
@@ -93,7 +93,7 @@ function TripForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
     (async () => {
       const [{ data: t }, { data: g }] = await Promise.all([
         supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
-        supabase.from("golfers").select("*").order("last_name"),
+        supabase.from("golfers").select(GOLFER_COLUMNS).order("last_name"),
       ]);
       setTeams((t as Team[]) ?? []);
       setGolfers((g as Golfer[]) ?? []);

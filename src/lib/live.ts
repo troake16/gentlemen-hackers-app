@@ -17,7 +17,7 @@ import {
   type TeamScenario,
   unscheduledMatches,
 } from "@/lib/scoring";
-import type { Course, Golfer, Group, GroupPlayer, HoleScoreRow, MatchRow, Round, Team, TeamMember, Tee, Trip } from "@/lib/db";
+import { GOLFER_COLUMNS, type Course, type Golfer, type Group, type GroupPlayer, type HoleScoreRow, type MatchRow, type Round, type Team, type TeamMember, type Tee, type Trip } from "@/lib/db";
 import { demoTournament } from "@/lib/demo-tournament";
 import { practiceKey } from "@/lib/practice";
 import { onQueueChange, pendingScores, subjectKey } from "@/lib/score-queue";
@@ -166,7 +166,7 @@ export async function fetchTournament(): Promise<Tournament | null> {
   const [teams, members, golfers, tees, courses, groups, matches, scores] = await Promise.all([
     supabase.from("teams").select("*").eq("trip_id", trip.id).order("name"),
     supabase.from("team_members").select("*").eq("trip_id", trip.id),
-    supabase.from("golfers").select("*"),
+    supabase.from("golfers").select(GOLFER_COLUMNS),
     supabase.from("tees").select("*"),
     supabase.from("courses").select("*"),
     supabase.from("groups").select("*").in("round_id", roundIds).order("tee_time"),

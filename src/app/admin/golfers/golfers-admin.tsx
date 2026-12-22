@@ -3,10 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, Search, Trash2, Trophy, UserRound } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
-import { golferName, type Award, type Golfer, type Role } from "@/lib/db";
+import { GOLFER_COLUMNS, golferName, type Award, type Golfer, type Role } from "@/lib/db";
+import type { LoginRow } from "@/lib/logins";
 import { getSupabase } from "@/lib/supabase/client";
 
-const EMPTY: Omit<Golfer, "id" | "user_id"> = {
+/** Emails come separately, because only the admin may read them. */
+type GolferWithEmail = Golfer & { email: string | null };
+
+const EMPTY: Omit<GolferWithEmail, "id" | "user_id"> = {
   email: "",
   role: "member",
   first_name: "",
@@ -20,13 +24,17 @@ const EMPTY: Omit<Golfer, "id" | "user_id"> = {
 };
 
 export function GolfersAdmin() {
-  const [golfers, setGolfers] = useState<Golfer[]>([]);
+  const [golfers, setGolfers] = useState<GolferWithEmail[]>([]);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<Partial<Golfer> | null>(null);
+  const [editing, setEditing] = useState<Partial<GolferWithEmail> | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await getSupabase().from("golfers").select("*").order("last_name").order("first_name");
-    setGolfers((data as Golfer[]) ?? []);
+    const s = getSupabase();
+    const [{ data }, logins] = await Promise.all([s.from("golfers").select(GOLFER_COLUMNS).order("last_name").order("first_name"), s.rpc("admin_logins")]);
+    const emails = new Map(((logins.data as LoginRow[] | null) ?? []).map((r) => [r.golfer_id, r.email]));
+    setEmailError(logins.error ? "Couldn't load login emails. Reload before changing one." : null);
+    setGolfers(((data as Golfer[]) ?? []).map((g) => ({ ...g, email: emails.get(g.id) ?? null })));
   }, []);
 
   useEffect(() => {
@@ -65,6 +73,7 @@ export function GolfersAdmin() {
       <p className="text-xs text-ink/50">
         A golfer with an email can sign in with it. See Admin &gt; Logins for who has.
       </p>
+      <ErrorText error={emailError} />
       <ul className="divide-y divide-navy/5 overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
         {filtered.map((g) => (
           <li key={g.id}>
@@ -75,7 +84,7 @@ export function GolfersAdmin() {
                   {golferName(g)}
                   {!g.first_name && <span className="ml-1 text-xs font-normal text-crimson">needs first name</span>}
                 </p>
-                <p className="truncate text-xs text-ink/50">{g.email || "No login email"}</p>
+                <p className="truncate text-xs text-ink/50">{g.email || (emailError ? "Email not loaded" : "No login email")}</p>
               </div>
               {g.role !== "member" && (
                 <span className="rounded-full bg-parchment px-2 py-0.5 text-[10px] font-semibold text-navy uppercase">{g.role}</span>
@@ -88,21 +97,23 @@ export function GolfersAdmin() {
   );
 }
 
-function GolferForm({ golfer, onDone }: { golfer: Partial<Golfer>; onDone: () => void }) {
+function GolferForm({ golfer, onDone }: { golfer: Partial<GolferWithEmail>; onDone: () => void }) {
   const [form, setForm] = useState(golfer);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = <K extends keyof Golfer>(key: K, value: Golfer[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const set = <K extends keyof GolferWithEmail>(key: K, value: GolferWithEmail[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save() {
     if (!form.last_name?.trim()) return setError("Last name is required.");
     setBusy(true);
     setError(null);
+    const email = form.email?.trim() || null;
     const payload = {
       first_name: form.first_name?.trim() ?? "",
       last_name: form.last_name.trim(),
       nickname: form.nickname?.trim() || null,
-      email: form.email?.trim() || null,
+      // Only sent when edited, so an email that failed to load is never wiped.
+      ...(email !== (golfer.email?.trim() || null) && { email }),
       role: form.role ?? "member",
       bio: form.bio?.trim() || null,
       tagline: form.tagline?.trim() || null,
