@@ -4,7 +4,7 @@
 --       spreadsheets (CJ Bordino, Roake, Fernandez, Cupples, Schwacke = Team Bordino's roster).
 -- 2018: Team Roake beat Team Pinto, rosters filled in.
 -- 2026-12-17 (Tim): Pinto did not go in 2017. Josh Kane and Jeff Allen played 2017 on Team Bordino (confirmed),
---       Joe Falco 2018 (team a placeholder until Tim confirms); all one-time players.
+--       Joe Falco 2018 on Team Pinto (confirmed); all one-time players.
 -- Insert/update only.
 begin;
 create function pg_temp.g(n text) returns uuid language sql stable as $$ select id from golfers where first_name || ' ' || last_name = n $$;
@@ -42,7 +42,7 @@ update historic_results set team_name = 'Team Bordino' where trip_id = pg_temp.t
 update trips set champion_team_name = 'Team Bordino',
   notes = 'Team Bordino beat Team Arthur. Only the result and rosters are known. Josh Kane and Jeff Allen were one-time players, both on Team Bordino.'
   where year = 2017;
-update trips set notes = 'Team Roake beat Team Pinto. Only the result and rosters are known. Joe Falco (Team Pinto) was a one-time player; his team is a placeholder until Tim confirms.' where year = 2018;
+update trips set notes = 'Team Roake beat Team Pinto. Only the result and rosters are known. Joe Falco was a one-time player on Team Pinto.' where year = 2018;
 
 insert into team_members (team_id, golfer_id, trip_id)
 select pg_temp.tm(v.y, v.team), pg_temp.g(v.n), pg_temp.t(v.y)
