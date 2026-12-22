@@ -1,11 +1,11 @@
 -- Dates, courses and stories for past trips (Tim, 2026-12-22). Safe to run again.
--- Courses are historic_results rows of kind 'course': value = day order, label = weekday,
+-- Courses are historic_results rows of kind 'course': value = playing order, label = weekday,
 -- details = {course, date}. The trip results page lists them under "Where We Played".
--- 2015 is left alone: Tim does not have its details yet.
 begin;
 
 update trips t set start_date = v.s, end_date = v.e
 from (values
+  (2015, date '2015-04-18', date '2015-04-19'),
   (2016, date '2016-04-16', date '2016-04-17'),
   (2017, date '2017-04-29', date '2017-04-30'),
   (2018, date '2018-04-21', date '2018-04-22'),
@@ -22,6 +22,9 @@ where t.year = v.year and not t.is_practice;
 insert into historic_results (trip_id, kind, value, label, details)
 select t.id, 'course', v.day, trim(to_char(v.played, 'Day')), jsonb_build_object('course', v.course, 'date', v.played)
 from (values
+  (1, date '2015-04-18', 'Bay Club - East'), -- 36 holes on Saturday
+  (2, date '2015-04-18', 'Bay Club - West'),
+  (3, date '2015-04-19', 'Deer Run Golf Club'),
   (1, date '2016-04-16', 'Bay Club - West'),
   (2, date '2016-04-17', 'Bear Trap Dunes'),
   (1, date '2017-04-29', 'Bay Club - East'),
