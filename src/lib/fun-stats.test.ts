@@ -44,6 +44,15 @@ describe("fun stats", () => {
     expect(texts).toContain("Simkovich is the only 2-time MVP (2019, 2022).");
   });
 
+  it("leaves out any stat about an inactive member, on either side of it", () => {
+    const beat = (a: string, b: string) => [1, 2, 3].map(() => row("match", { golfer_id: a, opponent_id: b, outcome: "W" }));
+    const d = data([weekend("cj", 6, 0, 0), weekend("ro", 6, 0, 0, "t22"), ...beat("cj", "si"), ...beat("cj", "ro")]);
+    d.golfers = d.golfers.map((x) => ({ ...x, active: x.id !== "ro" }));
+    const texts = funStats(d).map((s) => s.text);
+    expect(texts.filter((t) => t.includes("Roake"))).toEqual([]);
+    expect(texts).toContain("CJ Bordino is 3-0-0 against Simkovich in Sunday singles.");
+  });
+
   it("only calls out lopsided singles head-to-heads with 3+ meetings", () => {
     const m = (a: string, b: string, outcome: string) => row("match", { golfer_id: a, opponent_id: b, outcome });
     const d = data([m("cj", "si", "W"), m("si", "cj", "L"), m("cj", "si", "H"), m("ro", "mb", "W"), m("ro", "mb", "W")]);
@@ -53,8 +62,8 @@ describe("fun stats", () => {
 
   it("shows one stat per Eastern day, cycling kinds so back-to-back days differ", () => {
     const stats = [
-      ...["h1", "h2", "h3"].map((key) => ({ key, group: "h2h", tag: "", text: key })),
-      { key: "t", group: "titles", tag: "", text: "t" },
+      ...["h1", "h2", "h3"].map((key) => ({ key, group: "h2h", tag: "", who: [], text: key })),
+      { key: "t", group: "titles", tag: "", who: [], text: "t" },
     ];
     const days = ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"].map((d) => statOfTheDay(stats, d)!);
     expect(statOfTheDay(stats, "2026-12-17")).toBe(days[0]);

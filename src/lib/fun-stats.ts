@@ -12,6 +12,8 @@ export interface FunStat {
   /** Short label above the stat, e.g. "Trash talk". */
   tag: string;
   text: string;
+  /** Everyone the stat is about. It only shows while all of them are active members. */
+  who: string[];
   href?: string;
 }
 
@@ -20,12 +22,14 @@ const list = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${nam
 
 /**
  * Every fun stat the archive supports. All come from the same counts as the Record Book and
- * golfer profiles, so they're always true. The 2015 founding trip never counts toward records.
+ * golfer profiles, so they're always true. Records count everyone, but a stat about anyone who
+ * isn't an active member is left out. The 2015 founding trip never counts toward records.
  */
 export function funStats(d: ClubData): FunStat[] {
   const name = (id: string) => shortName(d.golfers.find((g) => g.id === id), d.golfers);
   const yearOf = (tripId: string) => d.trips.find((t) => t.id === tripId)?.year ?? 0;
   const profile = (id: string) => `/golfer/${id}`;
+  const active = new Set(d.golfers.filter((g) => g.active !== false).map((g) => g.id));
   const out: FunStat[] = [];
   const histories = new Map(d.golfers.map((g) => [g.id, golferHistory(d, g.id)]));
 
@@ -35,6 +39,7 @@ export function funStats(d: ClubData): FunStat[] {
     const n = titles[0].years.length;
     out.push({
       key: "titles",
+      who: titles.map((t) => t.golferId),
       group: "titles",
       tag: "Trophy room",
       text:
@@ -54,6 +59,7 @@ export function funStats(d: ClubData): FunStat[] {
   if (top.length && top[0].years.length > 1) {
     out.push({
       key: "mvps",
+      who: top.map((x) => x.id),
       group: "mvps",
       tag: "Hardware",
       text:
@@ -68,6 +74,7 @@ export function funStats(d: ClubData): FunStat[] {
     const who = mvps.filter((x) => x.years.includes(lastMvp));
     out.push({
       key: "reigning-mvp",
+      who: who.map((x) => x.id),
       group: "reigning-mvp",
       tag: "Reigning MVP",
       text: `${list(who.map((x) => name(x.id)))} ${who.length > 1 ? "were co-MVPs" : "was MVP"} in ${lastMvp}. Everyone else is chasing.`,
@@ -79,33 +86,34 @@ export function funStats(d: ClubData): FunStat[] {
   const { perfect, nearMisses } = perfectWeekends(d);
   const real = <T extends { year: number }>(xs: T[]) => xs.filter((x) => x.year !== FOUNDING_YEAR);
   for (const e of real(perfect)) {
-    out.push({ key: `perfect-${e.golferId}-${e.year}`, group: "perfect", tag: "Perfect weekend", text: `${name(e.golferId)} scored a perfect ${e.points} points in ${e.year}.`, href: profile(e.golferId) });
+    out.push({ who: [e.golferId], key: `perfect-${e.golferId}-${e.year}`, group: "perfect", tag: "Perfect weekend", text: `${name(e.golferId)} scored a perfect ${e.points} points in ${e.year}.`, href: profile(e.golferId) });
   }
   for (const e of real(nearMisses)) {
-    out.push({ key: `sweep-${e.golferId}-${e.year}`, group: "sweep", tag: "Clean sweep", text: `${name(e.golferId)} went ${recText(e.rec)} in ${e.year}. Not a single match lost.`, href: profile(e.golferId) });
+    out.push({ who: [e.golferId], key: `sweep-${e.golferId}-${e.year}`, group: "sweep", tag: "Clean sweep", text: `${name(e.golferId)} went ${recText(e.rec)} in ${e.year}. Not a single match lost.`, href: profile(e.golferId) });
   }
   const weekends = d.historic
     .filter((h) => h.kind === "player_weekend" && h.golfer_id && yearOf(h.trip_id) !== FOUNDING_YEAR)
     .map((h) => ({ id: h.golfer_id!, year: yearOf(h.trip_id), rec: { w: Number(h.details.wins ?? 0), l: Number(h.details.losses ?? 0), h: Number(h.details.halves ?? 0) } }));
   for (const e of weekends) {
     if (e.rec.l === 0 && e.rec.w >= 4 && e.rec.h > 0) {
-      out.push({ key: `unbeaten-${e.id}-${e.year}`, group: "unbeaten", tag: "Unbeaten", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year} without losing a match.`, href: profile(e.id) });
+      out.push({ who: [e.id], key: `unbeaten-${e.id}-${e.year}`, group: "unbeaten", tag: "Unbeaten", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year} without losing a match.`, href: profile(e.id) });
     }
     if (e.rec.w === 0 && e.rec.l >= 4) {
-      out.push({ key: `winless-${e.id}-${e.year}`, group: "winless", tag: "Trash talk", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year}. Zero match wins all weekend.`, href: profile(e.id) });
+      out.push({ who: [e.id], key: `winless-${e.id}-${e.year}`, group: "winless", tag: "Trash talk", text: `${name(e.id)} went ${recText(e.rec)} in ${e.year}. Zero match wins all weekend.`, href: profile(e.id) });
     }
   }
 
   // Career
   const wins = careerWins(d, 1);
   if (wins.length === 1) {
-    out.push({ key: "career-wins", group: "career-wins", tag: "All-time", text: `${name(wins[0].golferId)} has ${wins[0].rec.w} career match wins, the most in club history.`, href: profile(wins[0].golferId) });
+    out.push({ who: [wins[0].golferId], key: "career-wins", group: "career-wins", tag: "All-time", text: `${name(wins[0].golferId)} has ${wins[0].rec.w} career match wins, the most in club history.`, href: profile(wins[0].golferId) });
   }
   const pct = bestWinPct(d, 1);
   if (pct.length === 1) {
     const e = pct[0];
     out.push({
       key: "win-pct",
+      who: [e.golferId],
       group: "win-pct",
       tag: "All-time",
       text: `${name(e.golferId)} wins ${Math.round(winPct(e.rec) * 100)}% of matches (${recText(e.rec)}), the best in the club.`,
@@ -114,30 +122,30 @@ export function funStats(d: ClubData): FunStat[] {
   }
   const losses = careerRecords(d).sort((a, b) => b.rec.l - a.rec.l);
   if (losses.length && losses[0].rec.l > 0 && (losses.length === 1 || losses[1].rec.l < losses[0].rec.l)) {
-    out.push({ key: "career-losses", group: "career-losses", tag: "Trash talk", text: `${name(losses[0].golferId)} has lost ${losses[0].rec.l} matches, more than anyone in club history.`, href: profile(losses[0].golferId) });
+    out.push({ who: [losses[0].golferId], key: "career-losses", group: "career-losses", tag: "Trash talk", text: `${name(losses[0].golferId)} has lost ${losses[0].rec.l} matches, more than anyone in club history.`, href: profile(losses[0].golferId) });
   }
 
   // Partnerships and Friday
   const pair = bestPartnerships(d, 1);
   if (pair.length === 1) {
     const [a, b] = pair[0].pair;
-    out.push({ key: "partners", group: "partners", tag: "Best team", text: `${name(a)} & ${name(b)} are ${recText(pair[0].rec)} together on Saturdays.`, href: "/club/records" });
+    out.push({ who: [a, b], key: "partners", group: "partners", tag: "Best team", text: `${name(a)} & ${name(b)} are ${recText(pair[0].rec)} together on Saturdays.`, href: "/club/records" });
   }
   const scramble = bestScrambles(d, 1);
   if (scramble.length === 1) {
     const s = scramble[0];
     const toPar = s.toPar === 0 ? "even par" : s.toPar < 0 ? `${s.toPar}` : `+${s.toPar}`;
-    out.push({ key: "scramble", group: "scramble", tag: "Friday scramble", text: `${teamLabel(s.teamName)} shot ${toPar} in ${s.year}, the best Friday scramble on record.`, href: "/club/records" });
+    out.push({ who: s.roster, key: "scramble", group: "scramble", tag: "Friday scramble", text: `${teamLabel(s.teamName)} shot ${toPar} in ${s.year}, the best Friday scramble on record.`, href: "/club/records" });
   }
   for (const a of aces(d)) {
-    out.push({ key: `ace-${a.id}`, group: "ace", tag: "Hole-in-one", text: `${name(a.golfer_id)} made a hole-in-one in ${a.year}${a.note ? `: ${a.note}` : ""}.`, href: profile(a.golfer_id) });
+    out.push({ who: [a.golfer_id], key: `ace-${a.id}`, group: "ace", tag: "Hole-in-one", text: `${name(a.golfer_id)} made a hole-in-one in ${a.year}${a.note ? `: ${a.note}` : ""}.`, href: profile(a.golfer_id) });
   }
 
   // Sunday singles head-to-heads: at least 3 meetings and one side clearly ahead.
   for (const [id, h] of histories) {
     for (const [opp, r] of h.h2h) {
       if (games(r) >= 3 && r.w - r.l >= 2) {
-        out.push({ key: `h2h-${id}-${opp}`, group: "h2h", tag: "Head to head", text: `${name(id)} is ${recText(r)} against ${name(opp)} in Sunday singles.`, href: profile(id) });
+        out.push({ who: [id, opp], key: `h2h-${id}-${opp}`, group: "h2h", tag: "Head to head", text: `${name(id)} is ${recText(r)} against ${name(opp)} in Sunday singles.`, href: profile(id) });
       }
     }
   }
@@ -152,6 +160,7 @@ export function funStats(d: ClubData): FunStat[] {
     if (king) {
       out.push({
         key: `course-best-${course}`,
+        who: [king.golferId],
         group: "course-best",
         tag: "Course king",
         text: `${name(king.golferId)} is ${recText(king.rec)} at ${place(course)}${since}, the best record there with ${COURSE_MIN_MATCHES}+ matches.`,
@@ -161,27 +170,27 @@ export function funStats(d: ClubData): FunStat[] {
     for (const e of here) {
       const pct = winPct(e.rec);
       if (e !== king && pct >= 0.7) {
-        out.push({ key: `course-loves-${course}-${e.golferId}`, group: "course-loves", tag: "Horse for the course", text: `${name(e.golferId)} is ${recText(e.rec)} at ${place(course)}${since}.`, href: profile(e.golferId) });
+        out.push({ who: [e.golferId], key: `course-loves-${course}-${e.golferId}`, group: "course-loves", tag: "Horse for the course", text: `${name(e.golferId)} is ${recText(e.rec)} at ${place(course)}${since}.`, href: profile(e.golferId) });
       }
       if (pct < 1 / 3) {
-        out.push({ key: `course-hates-${course}-${e.golferId}`, group: "course-hates", tag: "Trash talk", text: `${place(course)} has not been kind to ${name(e.golferId)}: ${recText(e.rec)} there${since}.`, href: profile(e.golferId) });
+        out.push({ who: [e.golferId], key: `course-hates-${course}-${e.golferId}`, group: "course-hates", tag: "Trash talk", text: `${place(course)} has not been kind to ${name(e.golferId)}: ${recText(e.rec)} there${since}.`, href: profile(e.golferId) });
       }
     }
     for (const e of atCourse.filter((x) => x.course === course)) {
       e.segments.forEach((r, i) => {
         const holes = ["the first six", "the middle six", "the last six"][i];
         if (r.w >= 4 && r.l === 0) {
-          out.push({ key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Clutch", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}.`, href: profile(e.golferId) });
+          out.push({ who: [e.golferId], key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Clutch", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}.`, href: profile(e.golferId) });
         }
         if (r.l >= 4 && r.w === 0) {
-          out.push({ key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Trash talk", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}. Still looking for that first win.`, href: profile(e.golferId) });
+          out.push({ who: [e.golferId], key: `course-six-${course}-${i}-${e.golferId}`, group: "course-six", tag: "Trash talk", text: `${name(e.golferId)} is ${recText(r)} on ${holes} at ${place(course)}${since}. Still looking for that first win.`, href: profile(e.golferId) });
         }
       });
     }
   }
   // Last visit to a course on the upcoming trip: anyone who swept it.
-  const active = d.trips.find((t) => t.is_active);
-  for (const r of d.rounds.filter((x) => x.trip_id === active?.id && !x.locked && x.status !== "final")) {
+  const next = d.trips.find((t) => t.is_active);
+  for (const r of d.rounds.filter((x) => x.trip_id === next?.id && !x.locked && x.status !== "final")) {
     const course = d.courses?.find((c) => c.id === r.course_id)?.name;
     const last = d.historic
       .filter((h) => h.kind === "course" && h.details.course === course)
@@ -192,9 +201,10 @@ export function funStats(d: ClubData): FunStat[] {
     for (const e of visit.filter((x) => x.rec.w >= 3 && x.rec.l === 0 && x.rec.h === 0)) {
       out.push({
         key: `course-return-${course}-${e.golferId}`,
+        who: [e.golferId],
         group: "course-return",
         tag: "Back again",
-        text: `${name(e.golferId)} went ${recText(e.rec)} the last time we played ${place(course)}, in ${last.year}. We're back there in ${active!.year}.`,
+        text: `${name(e.golferId)} went ${recText(e.rec)} the last time we played ${place(course)}, in ${last.year}. We're back there in ${next!.year}.`,
         href: profile(e.golferId),
       });
     }
@@ -203,7 +213,7 @@ export function funStats(d: ClubData): FunStat[] {
   for (const g of d.golfers) {
     const mine = atCourse.filter((e) => e.golferId === g.id);
     if (mine.length >= 5 && mine.every((e) => e.rec.w > e.rec.l)) {
-      out.push({ key: `course-travels-${g.id}`, group: "course-travels", tag: "Travels well", text: `${name(g.id)} has played matches at ${mine.length} courses and has a winning record at every one.`, href: profile(g.id) });
+      out.push({ who: [g.id], key: `course-travels-${g.id}`, group: "course-travels", tag: "Travels well", text: `${name(g.id)} has played matches at ${mine.length} courses and has a winning record at every one.`, href: profile(g.id) });
     }
   }
 
@@ -214,12 +224,13 @@ export function funStats(d: ClubData): FunStat[] {
       const h = histories.get(g.id)!;
       return { id: g.id, trips: h.years.filter((y) => finished.has(y.year)).length, titles: h.trophies.filter((t) => t.kind === "champion").length };
     })
-    .filter((x) => x.titles === 0 && x.trips >= 4)
+    .filter((x) => x.titles === 0 && x.trips >= 4 && active.has(x.id))
     .sort((a, b) => b.trips - a.trips);
   if (droughts.length) {
     const most = droughts.filter((x) => x.trips === droughts[0].trips);
     out.push({
       key: "drought",
+      who: most.map((x) => x.id),
       group: "drought",
       tag: "Trash talk",
       text: `${list(most.map((x) => name(x.id)))} ${most.length > 1 ? "have" : "has"} played ${most[0].trips} trips and ${most.length > 1 ? "are" : "is"} still waiting on a first title.`,
@@ -227,7 +238,7 @@ export function funStats(d: ClubData): FunStat[] {
     });
   }
 
-  return out;
+  return out.filter((s) => s.who.every((id) => active.has(id)));
 }
 
 /** Calendar day in Ocean City (Eastern time) as YYYY-MM-DD, so the stat flips at midnight there for everyone. */
