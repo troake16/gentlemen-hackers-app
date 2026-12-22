@@ -52,8 +52,8 @@ from (values
 join trips t on t.year = extract(year from v.played) and not t.is_practice
 where not exists (select 1 from historic_results h where h.trip_id = t.id and h.kind = 'course' and h.value = v.day);
 
--- Stories go first in the notes, as their own paragraph.
-update trips t set notes = concat_ws(E'\n\n', v.story, t.notes)
+-- Stories go last in the notes, as their own paragraph.
+update trips t set notes = concat_ws(E'\n\n', t.notes, v.story)
 from (values
   (2016, 'The first year we played Bear Trap Dunes.'),
   (2021, 'After Saturday''s round, Tim Roake got struck by a golf ball behind the 18th green and broke his hand. He still played on Sunday and parred the first hole.'),
