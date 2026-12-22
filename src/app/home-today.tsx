@@ -15,7 +15,7 @@ import { TripHero } from "@/components/trip-hero";
 import { tripLogo } from "@/lib/trip-logo";
 import { golferName, ROUND_DAYS, shortName, teamLabel, type CoursePhoto, type Group, type Round } from "@/lib/db";
 import { useClubData } from "@/lib/history";
-import { scoreBook, toMiniMatch, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
+import { roundComplete, scoreBook, toMiniMatch, tripDecided, useTournament, type LiveBoard, type Tournament } from "@/lib/live";
 import type { Segment } from "@/lib/scoring";
 import { tripPhase } from "@/lib/phase";
 import { FORMAT_LABEL, resolveSideCards, scoreMiniMatch } from "@/lib/scoring";
@@ -89,7 +89,8 @@ export function HomeToday() {
   if (!phase || phase.kind === "pre" || !t || !board) {
     return <PreTrip t={t ?? null} myId={myId} spectator={spectator} />;
   }
-  if (phase.kind === "post") return <PostTrip t={t} board={board} />;
+  // Crown the champions as soon as the last match is in, without waiting for the round to be locked.
+  if (phase.kind === "post" || tripDecided(board)) return <PostTrip t={t} board={board} today={phase.kind === "day" ? phase.round : null} myId={myId} />;
 
   const myGroup = (round: Round | null) =>
     round && myId ? t.groups.find((g) => g.round_id === round.id && t.players.some((p) => p.group_id === g.id && p.golfer_id === myId)) : undefined;
@@ -102,6 +103,7 @@ export function HomeToday() {
 
   // Once anyone has posted a score today, Home leads with the live picture instead of the tee time.
   const scoring = !!today && (today.status === "live" || t.scores.some((s) => s.round_id === today.id));
+  const live = scoring && !doneForDay && !roundComplete(board, today);
 
   const todayCard = today && (
     <RoundCard t={t} round={today} group={group} now={now!} holesIn={holesIn} spectator={spectator} label="Today" />
@@ -110,7 +112,7 @@ export function HomeToday() {
 
   return (
     <div>
-      <TodayHeader t={t} round={doneForDay && phase.next ? phase.next : today} doneForDay={doneForDay} live={scoring && !doneForDay} />
+      <TodayHeader t={t} round={doneForDay && phase.next ? phase.next : today} doneForDay={doneForDay} live={live} />
       <div className="space-y-5 px-4 py-5">
         {doneForDay ? (
           <>
@@ -485,10 +487,14 @@ function Standings({ t, board, myId }: { t: Tournament; board: LiveBoard; myId: 
   );
 }
 
-function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
+/** `today` is set on the final day itself, when my own matches are still news. */
+function PostTrip({ t, board, today, myId }: { t: Tournament; board: LiveBoard; today: Round | null; myId: string | null }) {
+  const group = today && myId ? t.groups.find((g) => g.round_id === today.id && t.players.some((p) => p.group_id === g.id && p.golfer_id === myId)) : undefined;
   const champ = board.standings[0];
   const team = t.teams.find((x) => x.id === champ?.teamId);
-  const name = t.trip.champion_team_name ?? team?.name;
+  // Level on points, match record and holes won: they share it.
+  const winners = board.standings.filter((s) => s.position === 1).map((s) => teamLabel(t.teams.find((x) => x.id === s.teamId)?.name));
+  const name = t.trip.champion_team_name ? teamLabel(t.trip.champion_team_name) : winners.join(" & ");
   return (
     <div>
       <section className="pt-safe bg-navy text-center text-cream">
@@ -498,7 +504,7 @@ function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
             {t.trip.year} {t.trip.name} champions
           </p>
           <h1 className="font-display text-6xl leading-none tracking-wide" style={{ color: team?.color && team.color !== "#1b2a5c" ? team.color : undefined }}>
-            {teamLabel(name)}
+            {name}
           </h1>
           {champ && <p className="mt-1 text-lg text-cream/90">{champ.total} points</p>}
         </div>
@@ -506,6 +512,7 @@ function PostTrip({ t, board }: { t: Tournament; board: LiveBoard }) {
       </section>
       <div className="space-y-5 px-4 py-5">
         <Standings t={t} board={board} myId={null} />
+        {today && group && <MyMatches t={t} round={today} group={group} myId={myId!} title="How you did today" />}
         <ArchiveExtras />
         <Link href="/wall" className="flex h-12 items-center justify-between rounded-xl bg-navy px-4 font-semibold text-cream">
           Relive it in the Clubhouse <ChevronRight className="size-5" />

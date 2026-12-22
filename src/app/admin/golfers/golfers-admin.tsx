@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Plus, Search, Trash2, Trophy, UserRound } from "lucide-react";
+import { Plus, Search, Trash2, Trophy, UserRound } from "lucide-react";
 import { Button, ErrorText, Field, inputCls } from "@/components/admin/ui";
 import { golferName, type Award, type Golfer, type Role } from "@/lib/db";
 import { getSupabase } from "@/lib/supabase/client";
@@ -63,7 +63,7 @@ export function GolfersAdmin() {
         </Button>
       </div>
       <p className="text-xs text-ink/50">
-        A golfer with an email can sign in with it. A <CheckCircle2 className="inline size-3 text-green-700" /> means they have.
+        A golfer with an email can sign in with it. See Admin &gt; Logins for who has.
       </p>
       <ul className="divide-y divide-navy/5 overflow-hidden rounded-xl border border-navy/10 bg-white shadow-sm">
         {filtered.map((g) => (
@@ -80,7 +80,6 @@ export function GolfersAdmin() {
               {g.role !== "member" && (
                 <span className="rounded-full bg-parchment px-2 py-0.5 text-[10px] font-semibold text-navy uppercase">{g.role}</span>
               )}
-              {g.user_id && <CheckCircle2 className="size-4 text-green-700" aria-label="Has signed in" />}
             </button>
           </li>
         ))}

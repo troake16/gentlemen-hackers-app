@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { golferName, ROUND_DAYS, shortName, type Group, type Round } from "@/lib/db";
 import { postScoreUpdates } from "@/lib/auto-posts";
 import { parFor, scoreBook, toMiniMatch, useTournament, type Tournament } from "@/lib/live";
-import { clearHole, flushQueue, onQueueChange, pendingScores, saveScores, subjectKey, type ScoreWrite } from "@/lib/score-queue";
+import { clearHole, onQueueChange, pendingScores, saveScores, subjectKey, type ScoreWrite } from "@/lib/score-queue";
 import { FORMAT_LABEL, FORMAT_SCORING, resolveSideCards, SATURDAY_FORMATS, scoreMiniMatch, sideKey, type MatchFormat, type Segment } from "@/lib/scoring";
 import { clock, currentTime, localDay } from "@/lib/today";
 import { useMe } from "@/lib/use-me";
@@ -280,26 +280,11 @@ function GroupScorer({
     window.scrollTo(0, 0);
   }, []);
 
-  // Keep trying to send scores saved without signal: now, every 20 seconds, and whenever the app comes back.
+  // QueueSender (in the layout) sends these; here we only show what's still waiting.
   useEffect(() => {
     const read = () => setQueued(pendingScores().filter((r) => r.group_id === group.id));
     read();
-    const flush = async () => {
-      const r = await flushQueue();
-      if (r.rejected) setToast({ kind: "error", text: `${r.rejected} queued score${r.rejected > 1 ? "s were" : " was"} refused: ${r.rejectedReason}` });
-    };
-    flush();
-    const timer = setInterval(flush, 20_000);
-    const onVisible = () => document.visibilityState === "visible" && flush();
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("online", flush);
-    const off = onQueueChange(read);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", flush);
-      off();
-    };
+    return onQueueChange(read);
   }, [group.id]);
 
   useEffect(() => {

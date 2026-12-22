@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarRange, ChevronRight, Flag, MapPin, RotateCcw, Shield, Users } from "lucide-react";
+import { CalendarRange, ChevronRight, Flag, LogIn, MapPin, RotateCcw, Shield, Users } from "lucide-react";
 import { usePracticing } from "@/lib/practice";
 
 const sections = [
   { href: "/admin/golfers", label: "Golfers", desc: "Names, login emails, roles and bios", icon: Users, realOnly: true },
+  { href: "/admin/logins", label: "Logins", desc: "Who has signed in, and when they last used the app", icon: LogIn, realOnly: true },
   { href: "/admin/teams", label: "Teams", desc: "Team names, colors, crests, captains and rosters", icon: Shield },
   { href: "/admin/rounds", label: "Rounds & Tee Times", desc: "Courses, tee times, groups and Saturday/Sunday matchups", icon: Flag },
   { href: "/admin/courses", label: "Courses", desc: "Courses and tees with par for every hole", icon: MapPin, realOnly: true },

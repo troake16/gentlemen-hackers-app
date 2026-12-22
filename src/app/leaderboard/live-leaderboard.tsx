@@ -8,9 +8,10 @@ import { StandingsBoard } from "@/components/standings-board";
 import { TeamLogo } from "@/components/team-logo";
 import { textOn } from "@/lib/color";
 import { golferName, shortName } from "@/lib/db";
-import { computeBoard, useTournament, type Tournament } from "@/lib/live";
+import { computeBoard, roundComplete, tripDecided, useTournament, type Tournament } from "@/lib/live";
 import { FORMAT_LABEL, type Segment } from "@/lib/scoring";
 import { localDay, useNow } from "@/lib/today";
+import { useMe } from "@/lib/use-me";
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const toPar = (n: number) => (n === 0 ? "E" : n > 0 ? `+${n}` : String(n));
@@ -26,7 +27,7 @@ function currentRound(t: Tournament, today: string) {
 }
 
 /** The six holes most groups are playing on a match day: each group is on its first unfinished match. */
-export function busiestSegment(board: Board, day: "saturday" | "sunday"): Segment {
+function busiestSegment(board: Board, day: "saturday" | "sunday"): Segment {
   const onSegment = new Map<string, Segment>();
   const matches = board.matches.filter((m) => m.day === day).sort((a, b) => a.match.segment - b.match.segment);
   for (const m of matches) {
@@ -39,15 +40,18 @@ export function busiestSegment(board: Board, day: "saturday" | "sunday"): Segmen
   return (counts.indexOf(Math.max(...counts)) + 1) as Segment;
 }
 
-/** Live when the admin says so, or automatically once today's round has its first score. */
-export function roundIsLive(t: Tournament, today: string | null) {
+/** Live when the admin says so, or automatically from today's first score, until every score is in. */
+function roundIsLive(t: Tournament, board: Board, today: string | null) {
   return t.rounds.some(
-    (r) => r.status === "live" || (r.status === "scheduled" && today !== null && r.play_date === today && t.scores.some((s) => s.round_id === r.id)),
+    (r) =>
+      !roundComplete(board, r) &&
+      (r.status === "live" || (r.status === "scheduled" && today !== null && r.play_date === today && t.scores.some((s) => s.round_id === r.id))),
   );
 }
 
 export function LiveLeaderboard() {
   const { t, board } = useTournament();
+  const me = useMe();
   const now = useNow();
   const [pickedTab, setTab] = useState<Tab | null>(null);
   const [pickedSegment, setSegment] = useState<Segment | null>(null);
@@ -66,17 +70,20 @@ export function LiveLeaderboard() {
   const round = today ? currentRound(t, today) : undefined;
   const tab: Tab = pickedTab ?? (round ? TAB_FOR_FORMAT[round.format] : "friday");
   const segment: Segment = pickedSegment ?? busiestSegment(board, "sunday");
-  const live = roundIsLive(t, today);
+  const live = roundIsLive(t, board, today);
+  const decided = tripDecided(board);
 
   return (
     <div className="space-y-5 px-4 py-5">
-      <div className="flex items-center justify-between">
-        <span className={`flex items-center gap-1 text-xs font-semibold ${live ? "text-crimson" : "text-ink/40"}`}>
-          <Radio className={`size-4 ${live ? "animate-pulse" : ""}`} /> {live ? "LIVE" : "Updates automatically"}
+      <div className="flex min-h-9 items-center justify-between">
+        <span className={`flex items-center gap-1 text-xs font-semibold ${live ? "text-crimson" : decided ? "text-navy" : "text-ink/40"}`}>
+          <Radio className={`size-4 ${live ? "animate-pulse" : ""}`} /> {live ? "LIVE" : decided ? "FINAL" : "Updates automatically"}
         </span>
-        <Link href="/score" className="flex items-center gap-1 rounded-lg bg-crimson px-3 py-2 text-sm font-semibold text-cream">
-          <PencilLine className="size-4" /> Enter scores
-        </Link>
+        {me?.golfer && me.golfer.role !== "spectator" && (
+          <Link href="/score" className="flex items-center gap-1 rounded-lg bg-crimson px-3 py-2 text-sm font-semibold text-cream">
+            <PencilLine className="size-4" /> Enter scores
+          </Link>
+        )}
       </div>
 
       <StandingsBoard standings={board.standings} scenarios={board.scenarios} team={team} />

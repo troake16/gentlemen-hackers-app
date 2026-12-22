@@ -67,6 +67,12 @@ export function TeamsAdmin() {
   }
 
   const supabase = getSupabase();
+  /** On the active trip, joining a team also marks him as coming, so he stays on the checklist if he's taken off it. */
+  async function addToTeam(teamId: string, golferId: string) {
+    const added = await supabase.from("team_members").insert({ team_id: teamId, golfer_id: golferId, trip_id: tripId });
+    if (added.error || !isActiveTrip) return added;
+    return supabase.from("trip_free_agents").upsert({ trip_id: tripId, golfer_id: golferId });
+  }
   const addTeam = () =>
     run(supabase.from("teams").insert({ trip_id: tripId, name: `New Team ${teams.length + 1}`, color: PALETTE[teams.length % PALETTE.length] }));
 
@@ -105,7 +111,7 @@ export function TeamsAdmin() {
           onDelete={() => {
             if (confirmDelete(team.name)) run(supabase.from("teams").delete().eq("id", team.id));
           }}
-          onAdd={(golferId) => run(supabase.from("team_members").insert({ team_id: team.id, golfer_id: golferId, trip_id: tripId }))}
+          onAdd={(golferId) => run(addToTeam(team.id, golferId))}
           onRemove={(golferId) => run(supabase.from("team_members").delete().eq("team_id", team.id).eq("golfer_id", golferId))}
           onUploaded={async (path) => {
             await run(supabase.from("teams").update({ logo_path: path }).eq("id", team.id));

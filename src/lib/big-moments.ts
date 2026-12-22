@@ -45,11 +45,12 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   const par = t.tees.find((x) => x.id === (t.groups.find((g) => g.id === groupId)?.tee_id ?? round.tee_id))?.par ?? [];
   const out: Moment[] = [];
 
-  // Friday: a team's round is in.
-  if (round.format === "team_scramble" && hole === 18) {
+  // Friday: a team's round is in, whichever hole completed the card.
+  if (round.format === "team_scramble") {
     const teamId = t.players.find((p) => p.group_id === groupId)?.team_id;
     const card = teamId ? book.team[teamId] : undefined;
-    if (teamId && card && card.every((s) => s !== null)) {
+    const wasIn = teamId ? prevBook.team[teamId]?.every((s) => s !== null) : false;
+    if (teamId && card && !wasIn && card.every((s) => s !== null)) {
       const total = card.reduce<number>((a, s) => a + (s ?? 0), 0);
       const parTotal = par.reduce((a, p) => a + p, 0);
       const diff = parTotal ? total - parTotal : null;
@@ -95,7 +96,7 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
       });
     }
     // A match clinched before its last hole already had its 🔒 post; don't announce the win again.
-    if (r.state === "final" && hole === m.segment * 6 && !(r.margin !== 0 && was.decided)) {
+    if (r.state === "final" && was.state !== "final" && !(r.margin !== 0 && was.decided)) {
       if (r.margin === 0) {
         out.push({ ref: `match:${m.id}:final`, body: `🤝 ${a} and ${b} halve ${holesLabel(m.segment)} (${FORMAT_LABEL[m.format]}). Half a point each for ${team(m.team_a_id)} and ${team(m.team_b_id)}.` });
       } else {
@@ -128,4 +129,32 @@ export function bigMoments(before: Tournament, after: Tournament, round: Round, 
   }
 
   return out;
+}
+
+const rowKey = (s: { group_id: string; hole: number; golfer_id: string | null; side_key: string | null }) => `${s.group_id}|${s.hole}|${s.golfer_id ?? s.side_key}`;
+const isStandings = (m: Moment) => m.ref.startsWith("lead:") || m.ref.startsWith("cup:");
+
+/**
+ * Moments for scores that went out late (saved without signal, sent later). `after` is the
+ * tournament with them in. Holes are replayed in order, but the lead is only compared before
+ * and after the whole batch, so it isn't announced changing hands on stale scores.
+ */
+export function lateMoments(after: Tournament, sent: Parameters<typeof rowKey>[0][]): Moment[] {
+  const late = new Set(sent.map(rowKey));
+  const before = { ...after, scores: after.scores.filter((s) => !late.has(rowKey(s))) };
+  const out = new Map<string, Moment>();
+  const holes = [...new Map(sent.map((s) => [`${s.group_id}|${s.hole}`, s])).values()].sort((a, b) => a.hole - b.hole);
+  let state = before;
+  let last: { round: Round; groupId: string; hole: number } | null = null;
+  for (const { group_id: groupId, hole } of holes) {
+    const round = after.rounds.find((r) => r.id === after.groups.find((g) => g.id === groupId)?.round_id);
+    if (!round) continue;
+    const added = after.scores.filter((s) => s.group_id === groupId && s.hole === hole && late.has(rowKey(s)));
+    const next = { ...state, scores: [...state.scores, ...added] };
+    for (const m of bigMoments(state, next, round, groupId, hole)) if (!isStandings(m)) out.set(m.ref, m);
+    state = next;
+    last = { round, groupId, hole };
+  }
+  if (last) for (const m of bigMoments(before, after, last.round, last.groupId, last.hole)) if (isStandings(m)) out.set(m.ref, m);
+  return [...out.values()];
 }

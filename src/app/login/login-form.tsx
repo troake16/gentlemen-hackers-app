@@ -9,13 +9,13 @@ import { getSupabase } from "@/lib/supabase/client";
  * Email one-time code sign-in. Typing the 6-digit code (instead of tapping a link)
  * keeps the session inside the installed home-screen app on iPhone.
  */
-export function LoginForm() {
+export function LoginForm({ linkFailed = false }: { linkFailed?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(linkFailed ? "That email link didn't work. Enter your email and we'll send you a code to type in instead." : null);
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -66,7 +66,7 @@ export function LoginForm() {
       ) : (
         <form onSubmit={verify} className="space-y-3">
           <p className="text-center text-sm text-cream/80">
-            Check <strong>{email}</strong>. Enter the code from the email, or tap its link on this device.
+            We emailed a code to <strong>{email}</strong>. Type it in below. It can take a minute, so check your spam folder too.
           </p>
           <input
             inputMode="numeric"
