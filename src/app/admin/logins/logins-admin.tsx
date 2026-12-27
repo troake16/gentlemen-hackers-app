@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { ErrorText } from "@/components/admin/ui";
+import { Loader2, X } from "lucide-react";
+import { Button, ErrorText } from "@/components/admin/ui";
 import { GOLFER_COLUMNS, golferName, type FreeAgent, type Golfer, type TeamMember } from "@/lib/db";
 import { groupLogins, loginState, type LoginEntry, type LoginRow, type LoginState } from "@/lib/logins";
 import { getSupabase } from "@/lib/supabase/client";
@@ -23,16 +23,17 @@ function detail(r: LoginRow): string {
   return state === "not_yet" ? "Hasn't tried to sign in" : "Add one in Golfers";
 }
 
-function Row({ name, email, row }: { name: string; email: string | null; row: LoginRow }) {
+function Row({ name, email, row, children }: { name: string; email: string | null; row: LoginRow; children?: React.ReactNode }) {
   const s = STATE[loginState(row)];
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-ink">{name}</p>
+        <p className="font-semibold break-words text-ink">{name}</p>
         <p className="text-sm text-ink/70">{detail(row)}</p>
         {email && <p className="truncate text-xs text-ink/55">{email}</p>}
       </div>
       <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${s.className}`}>{s.label}</span>
+      {children}
     </li>
   );
 }
@@ -52,6 +53,54 @@ function Section({ title, entries }: { title: string; entries: LoginEntry[] }) {
           <Row key={e.golfer.id} name={golferName(e.golfer)} email={e.email} row={e} />
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Sign-ins that match no golfer, usually typos. Clearing one deletes that login, not a golfer. */
+function NotOnRoster({ rows, onCleared }: { rows: LoginRow[]; onCleared: (emails: string[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!rows.length) return null;
+
+  async function clear(emails: string[]) {
+    const what = emails.length === 1 ? emails[0] : `all ${emails.length} emails`;
+    if (!window.confirm(`Clear ${what}? Anyone cleared can still ask for a new code.`)) return;
+    setBusy(true);
+    setError(null);
+    const { data: cleared, error: failed } = await getSupabase().rpc("admin_clear_logins", { p_emails: emails });
+    setBusy(false);
+    if (failed) {
+      const missing = /could not find the function|does not exist/i.test(failed.message);
+      return setError(missing ? "Clearing needs a database update first. Run clear_logins.sql in the Supabase SQL editor." : failed.message);
+    }
+    // Fewer cleared than asked: one was added to the roster since this page loaded.
+    if (cleared !== emails.length) return setError("Some of these have changed. Reopen this page to see the latest.");
+    onCleared(emails);
+  }
+
+  const emails = rows.flatMap((r) => (r.email ? [r.email] : []));
+  return (
+    <section>
+      <h2 className="mb-1 font-display text-2xl text-navy">Not on the roster</h2>
+      <p className="mb-2 text-sm text-ink/70">These emails don&apos;t match a golfer, so they can&apos;t see anything. Check for a typo in Golfers, or clear them.</p>
+      <ul className="divide-y divide-navy/5 overflow-hidden rounded-xl border border-crimson/30 bg-white shadow-sm">
+        {rows.map((r) => (
+          <Row key={r.email} name={r.email ?? "Unknown"} email={null} row={r}>
+            {r.email && (
+              <button type="button" aria-label={`Clear ${r.email}`} disabled={busy} onClick={() => clear([r.email!])} className="-mr-2 shrink-0 p-2 text-crimson disabled:opacity-50">
+                <X className="size-5" />
+              </button>
+            )}
+          </Row>
+        ))}
+      </ul>
+      {emails.length > 1 && (
+        <Button type="button" variant="danger" busy={busy} onClick={() => clear(emails)} className="mt-3 w-full">
+          Clear all {emails.length}
+        </Button>
+      )}
+      <ErrorText error={error} />
     </section>
   );
 }
@@ -91,20 +140,10 @@ export function LoginsAdmin() {
     );
   return (
     <div className="space-y-6">
-      {data.unknown.length > 0 && (
-        <section>
-          <h2 className="mb-1 font-display text-2xl text-navy">Not on the roster</h2>
-          <p className="mb-2 text-sm text-ink/70">These emails don&apos;t match a golfer, so they can&apos;t see anything. Check for a typo in Golfers.</p>
-          <ul className="divide-y divide-navy/5 overflow-hidden rounded-xl border border-crimson/30 bg-white shadow-sm">
-            {data.unknown.map((r) => (
-              <Row key={r.email} name={r.email ?? "Unknown"} email={null} row={r} />
-            ))}
-          </ul>
-        </section>
-      )}
       <Section title="This trip" entries={data.trip} />
       <Section title="Everyone else" entries={data.others} />
       <p className="text-xs text-ink/55">&ldquo;Last used&rdquo; can run up to about an hour behind.</p>
+      <NotOnRoster rows={data.unknown} onCleared={(emails) => setData({ ...data, unknown: data.unknown.filter((r) => !emails.includes(r.email ?? "")) })} />
     </div>
   );
 }
