@@ -25,6 +25,8 @@ const SIGNED_FOR = 60 * 60 * 24; // signed URL lifetime (s)
 /**
  * Photo gallery for one trip. Everyone in the club can look; golfers on that trip's
  * roster can add photos (enforced by RLS); the uploader or the admin can delete.
+ * The admin can also add photos on behalf of a golfer on the roster: they're saved as
+ * that golfer's own, so they show that golfer's name and the golfer can delete them.
  */
 export function TripPhotos({
   tripId,
@@ -32,19 +34,24 @@ export function TripPhotos({
   myId,
   isAdmin,
   canUpload,
+  rosterIds,
 }: {
   tripId: string;
   golfers: Golfer[];
   myId: string | undefined;
   isAdmin: boolean;
   canUpload: boolean;
+  /** Golfers on this trip, for the admin's "Photos from" picker. */
+  rosterIds: string[];
 }) {
   const [photos, setPhotos] = useState<Photo[] | undefined>(undefined);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<number | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fromId, setFromId] = useState(""); // admin only: whose photos these are ("" = my own)
   const input = useRef<HTMLInputElement>(null);
+  const postedBy = (isAdmin && fromId) || myId;
 
   const load = useCallback(async () => {
     const s = getSupabase();
@@ -69,7 +76,7 @@ export function TripPhotos({
   }, [load]);
 
   async function upload(files: File[]) {
-    if (!myId || files.length === 0) return;
+    if (!postedBy || files.length === 0) return;
     setError(null);
     const s = getSupabase();
     const state = { done: 0, total: files.length, failed: 0 };
@@ -78,7 +85,7 @@ export function TripPhotos({
 
     const one = async (file: File) => {
       const id = crypto.randomUUID();
-      const base = `trips/${tripId}/${myId}/${id}`;
+      const base = `trips/${tripId}/${postedBy}/${id}`;
       const [full, thumb] = await shrinkImageSizes(file, [
         { max: FULL, quality: 0.85 },
         { max: THUMB, quality: 0.75 },
@@ -92,7 +99,7 @@ export function TripPhotos({
         thumb_path: upT.error ? null : `${base}-t.jpg`,
         width: full.width,
         height: full.height,
-        posted_by: myId,
+        posted_by: postedBy,
       });
       if (error) {
         await s.storage.from("photos").remove([`${base}.jpg`, `${base}-t.jpg`]);
@@ -135,6 +142,8 @@ export function TripPhotos({
     return g ? golferName(g) : "Member";
   };
 
+  const others = golfers.filter((g) => g.id !== myId && rosterIds.includes(g.id)).sort((a, b) => golferName(a).localeCompare(golferName(b)));
+
   return (
     <section>
       <div className="flex items-end justify-between">
@@ -163,6 +172,25 @@ export function TripPhotos({
           }}
         />
       </div>
+
+      {isAdmin && canUpload && others.length > 0 && (
+        <label className="mt-2 flex items-center gap-3 text-sm font-semibold text-navy">
+          <span className="shrink-0">Photos from</span>
+          <select
+            value={fromId}
+            onChange={(e) => setFromId(e.target.value)}
+            disabled={!!progress}
+            className="min-w-0 flex-1 rounded-lg border border-navy/20 bg-white px-3 py-2 text-base font-normal text-ink disabled:opacity-60"
+          >
+            <option value="">Me</option>
+            {others.map((g) => (
+              <option key={g.id} value={g.id}>
+                {golferName(g)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {progress && (
         <div className="mt-2 rounded-lg bg-parchment px-3 py-2 text-sm text-ink/70">

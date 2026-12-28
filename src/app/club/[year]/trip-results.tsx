@@ -196,7 +196,14 @@ export function TripResults() {
         )}
 
         {SUPABASE_ENABLED && me !== undefined && (
-          <TripPhotos tripId={trip.id} golfers={d.golfers} myId={myId} isAdmin={isAdmin} canUpload={onRoster || isAdmin} />
+          <TripPhotos
+            tripId={trip.id}
+            golfers={d.golfers}
+            myId={myId}
+            isAdmin={isAdmin}
+            canUpload={onRoster || isAdmin}
+            rosterIds={d.members.filter((m) => m.trip_id === trip.id).map((m) => m.golfer_id)}
+          />
         )}
 
         {trip.notes && (
