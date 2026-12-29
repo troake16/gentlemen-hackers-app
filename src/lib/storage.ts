@@ -17,6 +17,15 @@ export function teamLogoUrl(path: string | null, version?: string | number) {
   return publicUrl("logos", path, version);
 }
 
+/**
+ * The version of a logo to use at small sizes. The 2027 crests ship with a mascot-only
+ * "mark" next to them (team-brash.webp, team-brash-mark.webp) because the lettering is
+ * unreadable at list size. Any other logo, including one uploaded in Admin, is used as is.
+ */
+export function smallLogoPath(path: string | null) {
+  return path?.replace(/^(\/brand\/teams\/2027\/team-[a-z]+)\.webp$/, "$1-mark.webp") ?? null;
+}
+
 /** URL for a course photo: a site path (/courses/...) or a path in the public `logos` bucket. */
 export function coursePhotoUrl(path: string) {
   return path.startsWith("/") ? path : publicUrl("logos", path)!;

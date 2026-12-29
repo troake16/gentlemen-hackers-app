@@ -9,10 +9,10 @@ import type { Tournament } from "@/lib/live";
 const PAR = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
 
 const TEAMS: [string, string, string[]][] = [
-  ["Bordino", "#b3202a", ["Bordino", "Fernandez", "Cupples", "Rivera"]],
-  ["Brash", "#1b2a5c", ["Brash", "Arthur", "Orlando", "Reinhardt"]],
-  ["Mastrobattista", "#2f7d4a", ["Mastrobattista", "Roake", "Martin", "Bartiromo"]],
-  ["Simkovich", "#c9a14a", ["Simkovich", "McManus", "Nichols", "Calabria"]],
+  ["Bordino", "#1b3768", ["Bordino", "Fernandez", "Cupples", "Rivera"]],
+  ["Brash", "#141414", ["Brash", "Arthur", "Orlando", "Reinhardt"]],
+  ["Mastrobattista", "#fec505", ["Mastrobattista", "Roake", "Martin", "Bartiromo"]],
+  ["Simkovich", "#5db909", ["Simkovich", "McManus", "Nichols", "Calabria"]],
 ];
 
 /** The demo "signed-in" golfer. */
@@ -48,7 +48,7 @@ export function demoTournament(): Tournament {
     trip_id: trip.id,
     name,
     color,
-    logo_path: null,
+    logo_path: `/brand/teams/2027/team-${name.toLowerCase()}.webp`,
     captain_id: null,
     final_position: null,
     final_points: null,
