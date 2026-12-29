@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { Team } from "@/lib/db";
 import { textOn } from "@/lib/color";
-import { teamLogoUrl } from "@/lib/storage";
+import { smallLogoPath, teamLogoUrl } from "@/lib/storage";
 
 type LogoTeam = Pick<Team, "name" | "color"> & { logo_path?: string | null };
 
@@ -26,6 +26,9 @@ export function LogoPlaceholder({ team, size }: { team: LogoTeam | undefined; si
   );
 }
 
+/** Below this height a crest's lettering is unreadable, so the mascot-only mark is used if there is one. */
+const CREST_MIN_SIZE = 60;
+
 /**
  * A team's logo, letterboxed so it fits a size x size box (or size tall x width wide,
  * so wordmark logos can run wider). width "auto" keeps the logo's own proportions.
@@ -44,7 +47,8 @@ export function TeamLogo({
   className?: string;
   placeholder?: boolean;
 }) {
-  const src = teamLogoUrl(team?.logo_path ?? null);
+  const path = team?.logo_path ?? null;
+  const src = teamLogoUrl(size < CREST_MIN_SIZE ? smallLogoPath(path) : path);
   if (!src && placeholder) return <LogoPlaceholder team={team} size={size} />;
   if (!src) {
     const dot = Math.max(10, Math.round(size / 3));

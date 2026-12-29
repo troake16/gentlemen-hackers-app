@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { TeamLogo } from "@/components/team-logo";
 import { golferHistory, useClubData } from "@/lib/history";
 
 /** Active trip's teams with their golfers, then every member of the club, most trips first (active members first on a tie). */
@@ -46,7 +47,10 @@ export function ClubRoster() {
               const roster = d.members.filter((m) => m.team_id === team.id).map((m) => d.golfers.find((g) => g.id === m.golfer_id)!).filter(Boolean);
               return (
                 <div key={team.id} className="rounded-xl border border-navy/10 bg-white p-3 shadow-sm" style={{ borderLeft: `5px solid ${team.color}` }}>
-                  <p className="font-semibold text-navy">{team.name}</p>
+                  <div className="flex items-center gap-3">
+                    {team.logo_path && <TeamLogo team={team} size={72} />}
+                    <p className="font-semibold text-navy">{team.name}</p>
+                  </div>
                   <div className="mt-2 grid grid-cols-4 gap-2">
                     {roster.map((g) => (
                       <Link key={g.id} href={`/golfer/${g.id}`} className="flex flex-col items-center gap-1 text-center">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { luminance } from "@/lib/color";
 import { ChevronRight, Trophy } from "lucide-react";
 import { MyMatches, Standings } from "@/app/_home/boards";
 import { ArchivePhoto, FunStatCard } from "@/components/home-extras";
@@ -24,7 +25,7 @@ export function PostTrip({ t, board, today, myId }: { t: Tournament; board: Live
           <p className="mt-2 text-sm font-semibold tracking-[0.25em] text-cream/75 uppercase">
             {t.trip.year} {t.trip.name} champions
           </p>
-          <h1 className="font-display text-6xl leading-none tracking-wide" style={{ color: team?.color && team.color !== "#1b2a5c" ? team.color : undefined }}>
+          <h1 className="font-display text-6xl leading-none tracking-wide" style={{ color: team?.color && luminance(team.color) > 0.15 ? team.color : undefined }}>
             {name}
           </h1>
           {champ && <p className="mt-1 text-lg text-cream/90">{champ.total} points</p>}
