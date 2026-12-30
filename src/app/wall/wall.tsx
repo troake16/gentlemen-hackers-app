@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ImagePlus, Loader2, MessageCircle, Radio, Send, Trash2, X } from "lucide-react";
+import { ChevronRight, ImagePlus, Loader2, MessageCircle, Newspaper, Radio, Send, Trash2, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { ARTICLE_CARD_COLUMNS, type ArticleCard } from "@/lib/articles";
 import { GOLFER_COLUMNS, golferName, type Golfer } from "@/lib/db";
 import { shrinkImage } from "@/lib/image";
 import { getSupabase } from "@/lib/supabase/client";
@@ -16,6 +17,8 @@ interface Post {
   body: string | null;
   image_path: string | null;
   kind: string;
+  /** Set on the announcement of a published article. */
+  article_id?: string | null;
   created_at: string;
 }
 interface Reaction {
@@ -48,6 +51,7 @@ export function Wall() {
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [golfers, setGolfers] = useState<Golfer[]>([]);
+  const [articles, setArticles] = useState<ArticleCard[]>([]);
   const [images, setImages] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
 
@@ -56,12 +60,15 @@ export function Wall() {
     const { data } = await s.from("posts").select("*").order("created_at", { ascending: false }).limit(PAGE);
     const list = (data as Post[]) ?? [];
     const ids = list.map((p) => p.id);
-    const [{ data: r }, { data: c }, { data: g }] = await Promise.all([
+    const articleIds = list.map((p) => p.article_id).filter((id): id is string => !!id);
+    const [{ data: r }, { data: c }, { data: g }, { data: n }] = await Promise.all([
       s.from("post_reactions").select("*").in("post_id", ids),
       s.from("post_comments").select("*").in("post_id", ids).order("created_at"),
       s.from("golfers").select(GOLFER_COLUMNS),
+      articleIds.length ? s.from("articles").select(ARTICLE_CARD_COLUMNS).in("id", articleIds) : { data: [] },
     ]);
-    const paths = list.map((p) => p.image_path).filter((p): p is string => !!p);
+    const covers = ((n as ArticleCard[]) ?? []).map((a) => a.cover_path);
+    const paths = [...list.map((p) => p.image_path), ...covers].filter((p): p is string => !!p);
     if (paths.length) {
       const { data: signed } = await s.storage.from("photos").createSignedUrls(paths, 60 * 60 * 24);
       setImages(Object.fromEntries((signed ?? []).map((x: { path: string | null; signedUrl: string }) => [x.path ?? "", x.signedUrl])));
@@ -70,6 +77,7 @@ export function Wall() {
     setReactions((r as Reaction[]) ?? []);
     setComments((c as Comment[]) ?? []);
     setGolfers((g as Golfer[]) ?? []);
+    setArticles((n as ArticleCard[]) ?? []);
   }, []);
 
   useEffect(() => {
@@ -115,6 +123,7 @@ export function Wall() {
       {posts.map((p) => {
         const a = author(p.author_id);
         const isUpdate = p.kind === "score_update";
+        const article = p.article_id ? articles.find((x) => x.id === p.article_id) : undefined;
         const pc = comments.filter((c) => c.post_id === p.id);
         return (
           <article key={p.id} className={`rounded-xl border p-3 shadow-sm ${isUpdate ? "border-crimson/30 bg-crimson/5" : "border-navy/10 bg-white"}`}>
@@ -122,6 +131,10 @@ export function Wall() {
               {isUpdate ? (
                 <span className="flex size-9 items-center justify-center rounded-full bg-crimson text-cream">
                   <Radio className="size-4" />
+                </span>
+              ) : p.article_id ? (
+                <span className="flex size-9 items-center justify-center rounded-full bg-navy text-cream">
+                  <Newspaper className="size-4" />
                 </span>
               ) : (
                 a && (
@@ -131,8 +144,10 @@ export function Wall() {
                 )
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : a ? golferName(a) : p.author_id ? "Member" : "The Club"}</p>
-                <p className="text-[11px] text-ink/50">{ago(p.created_at)}</p>
+                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : p.article_id ? "New article" : a ? golferName(a) : p.author_id ? "Member" : "The Club"}</p>
+                <p className="text-[11px] text-ink/50">{ago(p.created_at)}
+                  {article?.status === "draft" && " · Hidden from golfers while it's a draft"}
+                </p>
               </div>
               {(p.author_id === myId || me?.golfer?.role === "admin") && !isUpdate && (
                 <button
@@ -147,7 +162,8 @@ export function Wall() {
                 </button>
               )}
             </header>
-            {p.body && <p className={`mt-2 whitespace-pre-line ${isUpdate ? "font-semibold text-navy" : ""}`}>{p.body}</p>}
+            {article && <ArticleLink article={article} cover={article.cover_path ? images[article.cover_path] : undefined} />}
+            {p.body && !article && <p className={`mt-2 whitespace-pre-line ${isUpdate ? "font-semibold text-navy" : ""}`}>{p.body}</p>}
             {p.image_path && images[p.image_path] && (
               // eslint-disable-next-line @next/next/no-img-element -- signed Storage URL
               <img src={images[p.image_path]} alt="" className="mt-2 w-full rounded-lg object-cover" loading="lazy" />
@@ -188,6 +204,22 @@ export function Wall() {
         );
       })}
     </div>
+  );
+}
+
+function ArticleLink({ article, cover }: { article: ArticleCard; cover?: string }) {
+  return (
+    <Link href={`/news/${article.id}`} className="mt-2 block overflow-hidden rounded-lg border border-navy/10 bg-cream">
+      {/* eslint-disable-next-line @next/next/no-img-element -- signed Storage URL */}
+      {cover && <img src={cover} alt="" className="aspect-[2/1] w-full object-cover" loading="lazy" />}
+      <span className="block p-3">
+        <span className="block font-display text-2xl leading-none text-navy">{article.title}</span>
+        {article.summary && <span className="mt-1 block text-sm text-ink/75">{article.summary}</span>}
+        <span className="mt-2 flex items-center gap-0.5 text-sm font-semibold text-crimson">
+          Read it <ChevronRight className="size-4" />
+        </span>
+      </span>
+    </Link>
   );
 }
 

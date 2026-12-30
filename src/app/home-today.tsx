@@ -7,6 +7,7 @@ import { MyMatches, Standings, TodayBoard } from "@/app/_home/boards";
 import { PostTrip } from "@/app/_home/post-trip";
 import { PreTrip } from "@/app/_home/pre-trip";
 import { RoundCard, ScoreBar } from "@/app/_home/round-card";
+import { LatestArticle } from "@/components/latest-article";
 import { type Round, ROUND_DAYS } from "@/lib/db";
 import { roundComplete, type Tournament, tripDecided, useTournament } from "@/lib/live";
 import { tripPhase } from "@/lib/phase";
@@ -85,6 +86,7 @@ export function HomeToday() {
             {nextCard}
           </>
         )}
+        <LatestArticle />
         <Link href="/trip" className="flex h-12 items-center justify-between rounded-xl border border-navy/20 bg-white px-4 font-semibold text-navy">
           Full schedule, lodging and rules <ChevronRight className="size-5" />
         </Link>

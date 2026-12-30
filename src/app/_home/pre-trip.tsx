@@ -7,6 +7,7 @@ import { Card, SectionTitle } from "@/app/_home/ui";
 import { ChecklistCard } from "@/components/checklist-card";
 import { CoursePhotos } from "@/components/course-photos";
 import { ArchivePhoto, FunStatCard, MyCard } from "@/components/home-extras";
+import { LatestArticle } from "@/components/latest-article";
 import { PushCard } from "@/components/push-card";
 import { TiltCrest } from "@/components/tilt-crest";
 import { TripHero } from "@/components/trip-hero";
@@ -132,6 +133,7 @@ export function PreTrip({ t, myId, spectator }: { t: Tournament | null; myId: st
             </Card>
           )
         )}
+        <LatestArticle />
         {d && (
           <>
             <FunStatCard d={d} />

@@ -16,20 +16,22 @@ Deno.serve(async (req) => {
   if (!cfg || req.headers.get("x-hook-secret") !== cfg.hook_secret) return new Response("forbidden", { status: 403 });
 
   const { post_id } = await req.json();
-  const { data: post } = await admin.from("posts").select("id, author_id, body, image_path, kind").eq("id", post_id).single();
+  const { data: post } = await admin.from("posts").select("*").eq("id", post_id).single();
   if (!post) return new Response("no post", { status: 404 });
 
   const isScore = post.kind === "score_update";
   let title = "⛳ Score Update";
-  if (!isScore) {
+  const articleId: string | null = post.article_id ?? null;
+  if (articleId) title = "📰 New article";
+  else if (!isScore) {
     const { data: g } = post.author_id
       ? await admin.from("golfers").select("first_name, last_name, nickname").eq("id", post.author_id).single()
       : { data: null };
     const name = g ? (g.nickname || [g.first_name, g.last_name].filter(Boolean).join(" ")) : "Someone";
     title = `💬 ${name} in the Clubhouse`;
   }
-  const body = (post.body || (post.image_path ? "📷 Posted a photo" : "")).slice(0, 180);
-  const payload = JSON.stringify({ title, body, url: "/wall", tag: isScore ? `score-${post.id}` : `post-${post.id}` });
+  const body = (post.body?.replace(articleId ? /^New article: / : /^$/, "") || (post.image_path ? "📷 Posted a photo" : "")).slice(0, 180);
+  const payload = JSON.stringify({ title, body, url: articleId ? `/news/${articleId}` : "/wall", tag: isScore ? `score-${post.id}` : `post-${post.id}` });
 
   let q = admin.from("push_subscriptions").select("id, golfer_id, endpoint, keys, scores_only");
   if (post.author_id) q = q.neq("golfer_id", post.author_id);
