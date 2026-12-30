@@ -25,6 +25,7 @@ The engine (`src/lib/scoring`) supports any even number of teams (e.g. 5 teams /
 - `src/lib/scoring/` pure, tested scoring engine (`npm test`)
 - `supabase/migrations/` database schema, row level security, realtime, storage buckets
 - `src/app/` pages: Home, Leaderboard, Score, Trip, Clubhouse wall, Club (members, records, archive), Admin
+- `src/app/news/`, `src/app/admin/news/` articles: drafts only the admin can read, and publishing posts to the Clubhouse (a database trigger)
 - `public/brand/` crest and past trip logos
 
 ## Local setup

@@ -14,7 +14,7 @@ const EVENT = "ghgc:practice";
 export const PRACTICE_BLOCKED = "That's shared with the real club, so it can't be changed in practice mode. Exit practice first.";
 
 /** Club-wide tables with no practice copy. */
-export const REAL_ONLY_TABLES = new Set(["golfers", "courses", "course_nines", "awards"]);
+export const REAL_ONLY_TABLES = new Set(["golfers", "courses", "course_nines", "awards", "articles"]);
 
 export function isPracticing(): boolean {
   if (typeof window === "undefined") return false;

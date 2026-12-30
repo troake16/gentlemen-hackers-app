@@ -42,14 +42,14 @@ export function Button({
 }
 
 /** Header + admin-only guard for every admin page. `realOnly` pages edit club-wide data and are off in practice mode. */
-export function AdminPage({ title, realOnly, children }: { title: string; realOnly?: boolean; children: React.ReactNode }) {
+export function AdminPage({ title, back, realOnly, children }: { title: string; back?: string; realOnly?: boolean; children: React.ReactNode }) {
   const me = useMe();
   const practicing = usePracticing();
   return (
     <div>
       <header className="pt-safe bg-navy text-cream">
         <div className="flex items-center gap-2 px-4 pt-5 pb-4">
-          <Link href={title === "Admin" ? "/club/account" : "/admin"} aria-label="Back" className="-ml-1 p-1">
+          <Link href={back ?? (title === "Admin" ? "/club/account" : "/admin")} aria-label="Back" className="-ml-1 p-1">
             <ChevronLeft className="size-6" />
           </Link>
           <h1 className="font-display text-3xl leading-none tracking-wide">{title}</h1>

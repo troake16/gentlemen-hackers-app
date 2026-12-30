@@ -5,6 +5,7 @@ import { luminance } from "@/lib/color";
 import { ChevronRight, Trophy } from "lucide-react";
 import { MyMatches, Standings } from "@/app/_home/boards";
 import { ArchivePhoto, FunStatCard } from "@/components/home-extras";
+import { LatestArticle } from "@/components/latest-article";
 import { type Round, teamLabel } from "@/lib/db";
 import { useClubData } from "@/lib/history";
 import type { LiveBoard, Tournament } from "@/lib/live";
@@ -35,6 +36,7 @@ export function PostTrip({ t, board, today, myId }: { t: Tournament; board: Live
       <div className="space-y-5 px-4 py-5">
         <Standings t={t} board={board} myId={null} />
         {today && group && <MyMatches t={t} round={today} group={group} myId={myId!} title="How you did today" />}
+        <LatestArticle />
         <ArchiveExtras />
         <Link href="/wall" className="flex h-12 items-center justify-between rounded-xl bg-navy px-4 font-semibold text-cream">
           Relive it in the Clubhouse <ChevronRight className="size-5" />

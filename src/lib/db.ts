@@ -195,3 +195,19 @@ export interface HoleScoreRow {
   strokes: number;
   updated_at: string;
 }
+
+export interface Article {
+  id: string;
+  title: string;
+  /** One or two lines, shown in lists and in the Clubhouse announcement. */
+  summary: string | null;
+  body: string;
+  byline: string | null;
+  /** In the private `photos` bucket: articles/<article id>/<file>.jpg */
+  cover_path: string | null;
+  /** The database only shows drafts to the admin. */
+  status: "draft" | "published";
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
