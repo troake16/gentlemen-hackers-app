@@ -144,8 +144,10 @@ export function Wall() {
                 )
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : p.article_id ? "New article" : a ? golferName(a) : p.author_id ? "Member" : "The Club"}</p>
-                <p className="text-[11px] text-ink/50">{ago(p.created_at)}
+                <p className="text-sm font-semibold">{isUpdate ? "Score Update" : p.article_id ? article?.byline || "The Club" : a ? golferName(a) : p.author_id ? "Member" : "The Club"}</p>
+                <p className="text-[11px] text-ink/50">
+                  {p.article_id && "New article · "}
+                  {ago(p.created_at)}
                   {article?.status === "draft" && " · Hidden from golfers while it's a draft"}
                 </p>
               </div>
